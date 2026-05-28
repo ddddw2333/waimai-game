@@ -1,0 +1,2285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>外卖车模拟</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="外卖模拟">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="images/icon-192.png">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; overflow:hidden; }
+body {
+  background:#0d0d1a;
+  font-family:'Microsoft YaHei','PingFang SC',sans-serif;
+  display:flex; align-items:center; justify-content:center;
+}
+#phone-frame {
+  width:100%; max-width:430px; height:100vh; max-height:932px;
+  background:#16213e; display:flex; flex-direction:column; overflow:hidden;
+  position:relative; border-radius:12px;
+  box-shadow:0 0 40px rgba(233,69,96,.15), 0 0 80px rgba(0,0,0,.5);
+}
+#notch-bar {
+  height:44px; min-height:44px; background:#0f1630;
+  display:flex; align-items:center; justify-content:center;
+  font-size:13px; color:#888; letter-spacing:1px;
+}
+#canvas-wrap { flex:1; min-height:0; position:relative; background:#000; }
+canvas { display:block; }
+#ui-panel {
+  height:260px; min-height:260px; background:#1a1a3a; color:#eee;
+  padding:12px; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  display:flex; flex-direction:column; gap:8px; border-top:2px solid #e94560;
+}
+#ui-panel h3 { font-size:13px; color:#f0a500; margin:4px 0 2px; }
+.order-card {
+  background:#12122a; border:1px solid #333; border-radius:8px;
+  padding:8px 10px; cursor:pointer; transition:all .15s; margin-bottom:4px;
+}
+.order-card:hover, .order-card:active { border-color:#e94560; background:#1a1a44; }
+.order-card.selected { border-color:#0f3460; background:#1a3a5c; box-shadow:0 0 6px #0f3460; }
+.order-card.disabled { opacity:.35; pointer-events:none; }
+.order-card .title { font-size:13px; font-weight:bold; margin-bottom:2px; }
+.order-card .info { font-size:11px; color:#aaa; line-height:1.5; }
+.tag { display:inline-block; padding:1px 5px; border-radius:3px; font-size:10px; margin-right:3px; }
+.tag-normal { background:#0f3460; color:#88ccff; }
+.tag-urgent { background:#e94560; color:#fff; }
+.tag-group { background:#f0a500; color:#12122a; }
+.tag-fast { background:#2ecc71; color:#fff; }
+.tag-slow { background:#e74c3c; color:#fff; }
+.tag-mall { background:#9b59b6; color:#fff; }
+.tag-street { background:#2ecc71; color:#fff; }
+.tag-ride { background:#3498db; color:#fff; }
+.tag-walk { background:#e67e22; color:#fff; }
+.btn {
+  display:block; width:100%; padding:12px; border:none; border-radius:8px;
+  font-size:15px; font-weight:bold; cursor:pointer; transition:all .15s;
+  -webkit-tap-highlight-color:transparent; user-select:none;
+}
+.btn-primary { background:#e94560; color:#fff; }
+.btn-primary:hover, .btn-primary:active { background:#ff6b81; }
+.btn-primary:disabled { background:#444; color:#777; cursor:not-allowed; }
+.btn-sm { display:inline-block; padding:8px 18px; font-size:13px; width:auto; }
+#status-bar { display:flex; gap:5px; flex-wrap:wrap; font-size:10px; }
+.status-item { background:#12122a; padding:4px 8px; border-radius:4px; }
+.status-item span { color:#f0a500; font-weight:bold; }
+.event-popup {
+  position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+  background:#1a1a2e; border:2px solid #e94560; border-radius:14px;
+  padding:22px 20px; text-align:center; z-index:100; max-width:300px;
+  animation:pop .25s ease-out;
+}
+@keyframes pop { from{transform:translate(-50%,-50%) scale(.85); opacity:0;} to{transform:translate(-50%,-50%) scale(1); opacity:1;} }
+.event-popup h3 { font-size:17px; margin-bottom:8px; }
+.event-popup p { color:#aaa; margin-bottom:14px; font-size:13px; line-height:1.5; }
+.progress-bar { width:100%; height:5px; background:#333; border-radius:3px; margin:6px 0; }
+.progress-fill { height:100%; border-radius:3px; transition:width .3s; }
+.progress-yellow { background:#f0a500; }
+.route-choice { display:flex; gap:6px; margin:6px 0; }
+.route-btn { flex:1; padding:8px 6px; border-radius:8px; text-align:center; cursor:pointer; border:2px solid #333; transition:all .15s; }
+.route-btn:hover, .route-btn:active { border-color:#e94560; }
+.route-btn .label { font-weight:bold; font-size:12px; margin-bottom:2px; }
+.route-btn .desc { font-size:10px; color:#aaa; line-height:1.4; }
+.route-safe { background:#1a2e1a; color:#2ecc71; }
+.route-risky { background:#2e241a; color:#f0a500; }
+.route-danger { background:#2e1a1a; color:#e94560; }
+#settlement-table { width:100%; font-size:11px; border-collapse:collapse; }
+#settlement-table td { padding:3px 6px; border-bottom:1px solid #333; }
+#settlement-table td:last-child { text-align:right; font-weight:bold; }
+.good { color:#2ecc71; }
+.bad { color:#e94560; }
+.overlay {
+  position:fixed; top:0;left:0;right:0;bottom:0;
+  background:rgba(0,0,0,.75); display:flex; align-items:center; justify-content:center;
+  z-index:99;
+}
+</style>
+</head>
+<body>
+
+<div id="phone-frame">
+  <div id="notch-bar">外卖车模拟</div>
+  <div id="canvas-wrap"><canvas id="map"></canvas></div>
+  <div id="ui-panel">
+    <div id="status-bar">
+      <div class="status-item">💰<span id="st-money">0</span></div>
+      <div class="status-item">📦<span id="st-box">0/4</span></div>
+      <div class="status-item">📋<span id="st-batch">批次0</span></div>
+    </div>
+    <div id="panel-content">点击"开始新批次"进入游戏</div>
+    <button class="btn btn-primary" id="btn-action" onclick="startBatch()">开始新批次</button>
+  </div>
+</div>
+
+<div id="overlay" class="overlay" style="display:none;"></div>
+<div id="event-popup" class="event-popup" style="display:none;"></div>
+
+<script>
+// ============================================================
+// 🎛️ 数值配置
+// ============================================================
+var CONFIG = {
+  boxCapacity: 4,
+  orderWeights: { normal:50, urgent:30, group:20 },
+  orderMultiplier: { normal:1.0, urgent:1.6, group:2.0 },
+  orderTimeLimit: { normal:180, urgent:120, group:220 },
+  orderSlots: { normal:1, urgent:1, group:2 },
+  pickupSlowWait: { min:8, max:15 },
+  pickupMallWalk: { min:10, max:16 },
+  pickupWalkExtra: 8,
+  routeTime: { main_road:{ min:11, max:16 }, alley:{ min:7, max:11 }, red_light:{ min:4, max:8 } },
+  routeRisk: { alley_damage: 0.30, redlight_caught: 0.40, redlight_accident: 0.20 },
+  deliveryTime: { stairs:18, elevator_fast:6, elevator_slow:25, locker:5 },
+  deliveryRisk: { stairs_damage:0.10, locker_lost:0.10 },
+  elevatorFastChance: 0.50,
+  speedThreshold: 3,
+  speedAccidentChance: 0.50,
+  damagePenalty: { 5:0, 4:0.10, 3:0.30, 2:0.50, 1:0.70, 0:1.0 },
+  onTimeBonus: 1.20,
+  latePenaltyPer10s: 0.10, maxLatePenalty: 0.50,
+  fineRedLight: 15, fineComplaint: 10,
+  tipChanceNormal: 0.05, tipChanceEarly: 0.15,
+  tipAmount: { min:3, max:8 },
+  ordersPerBatch: 5,
+  basePay: { min:8, max:15 },
+  batchesPerSession: 5,
+  rideBasePixelsPerSec: 4,
+  pedSpawnChance: 0.02,
+  rideFrameCount: 2,       // 骑行帧数
+  rideFrameInterval: 8,    // 每N帧切换一次骑行图
+  introImageCount: 5,      // 开场漫画张数，0=不显示
+  phoneTime: { min:5, max:30 },  // 玩手机等待时间
+  phoneForgetChance: 0.25,       // 玩手机忘记取餐的概率
+  phoneCoinReward: 20,           // 玩手机固定金币奖励
+};
+
+// ============================================================
+// 🔧 升级系统
+// ============================================================
+var UPGRADES = [
+  { id:'motor', name:'电机升级', icon:'⚡', desc:'提升电瓶车行驶速度', maxLevel:3, costs:[33,88,176],
+    effects:['路线耗时-10%','路线耗时-18%','路线耗时-25%'], apply:function(lv){ return [0,0.10,0.18,0.25][lv]; } },
+  { id:'suspension', name:'减震改造', icon:'🔧', desc:'减少颠簸洒餐概率', maxLevel:2, costs:[55,143],
+    effects:['洒餐概率-50%','洒餐概率-80%'], apply:function(lv){ return [0,0.50,0.80][lv]; } },
+  { id:'box', name:'外卖箱扩容', icon:'📦', desc:'增大外卖箱容量', maxLevel:2, costs:[88,198],
+    effects:['+1格','再+1格'], apply:function(lv){ return lv; } },
+  { id:'fitness', name:'骑手健身', icon:'💪', desc:'爬楼和步行取餐更快', maxLevel:2, costs:[44,110],
+    effects:['爬楼/步行耗时-30%','爬楼/步行耗时-50%'], apply:function(lv){ return [0,0.30,0.50][lv]; } },
+  { id:'vip', name:'抢单会员', icon:'👑', desc:'更高报酬和更多订单选择', maxLevel:2, costs:[66,154],
+    effects:['配送费+20%/刷单+2','配送费+40%/刷单+4'], apply:function(lv){ return [0,0.20,0.40][lv]; } },
+  { id:'phone', name:'手机导航', icon:'📱', desc:'自动规划最优路线，可以取一单送一单', maxLevel:1, costs:[220],
+    effects:['解锁取送分离模式'], apply:function(lv){ return lv; } },
+];
+
+// ============================================================
+// 👤 角色系统
+// ============================================================
+var CHARACTERS = [
+  { id:'balanced', name:'新手骑手', icon:'🛵', desc:'各项均衡发展', initUpgrades:{ motor:0,suspension:0,box:0,fitness:0,vip:0,phone:0 }, caps:{ motor:3,suspension:2,box:2,fitness:2,vip:2,phone:1 } },
+  { id:'athlete', name:'退役运动员', icon:'🏃', desc:'体能超强，但电瓶车老旧', initUpgrades:{ motor:0,suspension:0,box:0,fitness:2,vip:0,phone:0 }, caps:{ motor:1,suspension:2,box:2,fitness:2,vip:2,phone:1 } },
+  { id:'mechanic', name:'改装达人', icon:'🔧', desc:'车速飞快减震好，体能差', initUpgrades:{ motor:2,suspension:1,box:0,fitness:0,vip:0,phone:0 }, caps:{ motor:3,suspension:2,box:2,fitness:1,vip:2,phone:1 } },
+  { id:'veteran', name:'资深骑手', icon:'🧓', desc:'高配送费多刷单，体能车旧', initUpgrades:{ motor:0,suspension:0,box:0,fitness:0,vip:2,phone:0 }, caps:{ motor:2,suspension:2,box:2,fitness:1,vip:2,phone:1 } },
+  { id:'courier', name:'快递转行', icon:'📦', desc:'大外卖箱体能不错，缺改装', initUpgrades:{ motor:0,suspension:0,box:2,fitness:1,vip:0,phone:0 }, caps:{ motor:2,suspension:1,box:2,fitness:2,vip:1,phone:1 } },
+];
+
+// ============================================================
+// 🏙️ 城市系统
+// ============================================================
+var CITIES = [
+  { id:'town', name:'小城镇', desc:'路况简单，街道短', routeMod:1.0, timeBonus:0,   payBonus:1.0, interCount:2, targetMoney:100, folder:'scity' },
+  { id:'city', name:'中等城市', desc:'车流增多，路线变长', routeMod:1.4, timeBonus:30,  payBonus:1.3, interCount:3, targetMoney:300, folder:'mcity' },
+  { id:'metro', name:'大城市',   desc:'复杂路况，红绿灯密集', routeMod:1.9, timeBonus:60,  payBonus:1.7, interCount:4, targetMoney:800, folder:'bcity' },
+];
+
+function cityFolder() { return CITIES[G.cityLevel].folder; }
+
+// ============================================================
+// 商家 & 顾客
+// ============================================================
+var RESTAURANTS = [
+  { id:'R1', name:'黄焖鸡米饭', speed:'fast',  location:'street', approach:'ride' },
+  { id:'R2', name:'沙县小吃',   speed:'slow',  location:'street', approach:'ride' },
+  { id:'R3', name:'海底捞外送', speed:'slow',  location:'mall',   approach:'walk' },
+  { id:'R4', name:'一点点奶茶',   speed:'fast',  location:'street', approach:'ride' },
+];
+var CUSTOMERS = [
+  { id:'C1', name:'阳光花园3栋', addrType:'elevator' },
+  { id:'C2', name:'翠苑小区6栋', addrType:'old_community' },
+  { id:'C3', name:'科技园A座',   addrType:'office' },
+  { id:'C4', name:'新城家园12栋', addrType:'elevator' },
+  { id:'C5', name:'万达公寓5栋', addrType:'office' },
+];
+
+// ============================================================
+// 小地图数据（简化城市路线图，坐标 0-100）
+// ============================================================
+var MINIMAP = {
+  nodes: [
+    { id:'R1', type:'restaurant', x:18, y:14, name:'黄焖鸡' },
+    { id:'R2', type:'restaurant', x:82, y:18, name:'沙县' },
+    { id:'R3', type:'restaurant', x:18, y:82, name:'海底捞' },
+    { id:'R4', type:'restaurant', x:82, y:80, name:'奶茶' },
+    { id:'C1', type:'customer',  x:50, y:8,  name:'阳光花园' },
+    { id:'C2', type:'customer',  x:90, y:48, name:'翠苑' },
+    { id:'C3', type:'customer',  x:8,  y:48, name:'科技园' },
+    { id:'C4', type:'customer',  x:50, y:95, name:'新城' },
+    { id:'C5', type:'customer',  x:50, y:52, name:'万达' },
+    { id:'I1', type:'inter', x:32, y:14 },
+    { id:'I2', type:'inter', x:68, y:14 },
+    { id:'I3', type:'inter', x:32, y:34 },
+    { id:'I4', type:'inter', x:68, y:34 },
+    { id:'I5', type:'inter', x:32, y:56 },
+    { id:'I6', type:'inter', x:68, y:56 },
+    { id:'I7', type:'inter', x:32, y:74 },
+    { id:'I8', type:'inter', x:68, y:74 },
+  ],
+  edges: [
+    ['R1','I1'],['I1','I2'],['I2','R2'],['I1','I3'],['I2','I4'],
+    ['I3','I4'],['I3','I5'],['I4','I6'],['I5','I6'],['I5','I7'],
+    ['I6','I8'],['I7','I8'],['R3','I5'],['R4','I8'],
+    ['C1','I2'],['C2','I6'],['C3','I3'],['C4','I7'],['C5','I5'],
+  ],
+};
+
+// ============================================================
+// 修饰器函数
+// ============================================================
+function effectiveUpgradeLevel(idx) {
+  var u = UPGRADES[idx];
+  var lv = G.upgrades[u.id] || 0;
+  var cap = (G.maxUpgrades && G.maxUpgrades[u.id]) ? G.maxUpgrades[u.id] : u.maxLevel;
+  return Math.min(lv, cap);
+}
+function effRouteTime(type) {
+  var reduction = UPGRADES[0].apply(effectiveUpgradeLevel(0));
+  var base = CONFIG.routeTime[type];
+  base = { min:Math.round(base.min*(1-reduction)), max:Math.round(base.max*(1-reduction)) };
+  var city = CITIES[G.cityLevel];
+  return { min:Math.round(base.min*city.routeMod), max:Math.round(base.max*city.routeMod) };
+}
+function effAlleyDamage() {
+  return CONFIG.routeRisk.alley_damage * (1 - UPGRADES[1].apply(effectiveUpgradeLevel(1)));
+}
+function effBoxCapacity() { return 4 + UPGRADES[2].apply(effectiveUpgradeLevel(2)); }
+function effStairsTime() {
+  return Math.round(CONFIG.deliveryTime.stairs * (1 - UPGRADES[3].apply(effectiveUpgradeLevel(3))));
+}
+function effPickupExtra() {
+  var r = UPGRADES[3].apply(effectiveUpgradeLevel(3));
+  return {
+    slowWait: { min:Math.round(CONFIG.pickupSlowWait.min*(1-r)), max:Math.round(CONFIG.pickupSlowWait.max*(1-r)) },
+    mallWalk: { min:Math.round(CONFIG.pickupMallWalk.min*(1-r)), max:Math.round(CONFIG.pickupMallWalk.max*(1-r)) },
+    walkExtra: Math.round(CONFIG.pickupWalkExtra*(1-r)),
+  };
+}
+function effBasePay() {
+  var bonus = UPGRADES[4].apply(effectiveUpgradeLevel(4));
+  var city = CITIES[G.cityLevel];
+  return { min:Math.round(CONFIG.basePay.min*(1+bonus)*city.payBonus), max:Math.round(CONFIG.basePay.max*(1+bonus)*city.payBonus) };
+}
+function effOrdersPerBatch() { return CONFIG.ordersPerBatch + effectiveUpgradeLevel(4)*2; }
+function effOrderTimeLimit(type) { return CONFIG.orderTimeLimit[type] + CITIES[G.cityLevel].timeBonus; }
+function cityName() { return CITIES[G.cityLevel].name; }
+
+// ============================================================
+// 游戏状态
+// ============================================================
+var G = {
+  phase: 'idle',
+  money: 0, batchNum: 0,
+  currentOrders: [], orderPool: [], boxUsed: 0,
+  riding: false, choosingRoute: false, rideDist: 0, rideTotal: 0, rideSpeed: 0,
+  rideIntersections: [], rideNextInter: 0, rideRoute: 'main_road', rideOnArrive: null,
+  speedStreak: 0,
+  foodIntegrity: {}, fines: {},
+  pendingRestaurants: [], pendingCustomers: [],
+  settlementResults: [],
+  upgrades: { motor:0, suspension:0, box:0, fitness:0, vip:0, phone:0 },
+  maxUpgrades: { motor:3, suspension:2, box:2, fitness:2, vip:2, phone:1 },
+  character: null, cityLevel: 0,
+};
+
+// ============================================================
+// Canvas 道路骑行渲染
+// ============================================================
+var canvas = document.getElementById('map');
+var ctx = canvas.getContext('2d');
+
+var SCENE = { scrollY: 0, peds: [], blds: [] };
+function initScene() {
+  SCENE.scrollY = 0; SCENE.peds = [];
+  SCENE.blds = [];
+  for (var i = 0; i < 12; i++) {
+    SCENE.blds.push({
+      side: i % 3 === 0 ? 'left' : 'right',
+      y: Math.random() * canvas.height,
+      w: 20 + Math.random() * 30,
+      h: 25 + Math.random() * 55,
+      hue: 240 + Math.random() * 30,
+    });
+  }
+}
+function resize() {
+  var wrap = document.getElementById('canvas-wrap');
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+  initScene();
+  draw();
+}
+window.addEventListener('resize', resize);
+
+function spawnPed() {
+  var types = ['🚶','🚶‍♀️','🏃','🧑‍🦯','👴','👧','🐕','🧒'];
+  SCENE.peds.push({
+    side: Math.random() > 0.5 ? 'left' : 'right',
+    y: -20,
+    emoji: types[Math.floor(Math.random() * types.length)],
+    speed: 0.4 + Math.random() * 0.8,
+  });
+}
+
+var shakeX = 0, shakeY = 0, shakeDur = 0;
+var rideFrameIdx = 0, rideFrameTick = 0;
+// 建筑实例堆叠
+var bldInstances = { left: [], right: [] };
+var bldLastSpawn = { left: 0, right: 0 };
+
+function prefillBuildings() {
+  var now = performance.now();
+  var h = canvas.height, vy = h * ROAD_PARAMS.vanishY;
+  bldInstances = { left: [], right: [] };
+  bldLastSpawn = { left: now, right: now };
+  for (var si = 0; si < 2; si++) {
+    var side = si === 0 ? 'left' : 'right';
+    // 从消失点到画面底部均匀预刷
+    var count = 12;
+    for (var i = 0; i < count; i++) {
+      bldInstances[side].unshift({ y: vy + (i / count) * (h - vy) });
+    }
+  }
+}
+
+// 绘制骑行角色（有图片用图片，没图片用emoji）
+function drawPlayerRider(px, py, isRiding) {
+  var charId = G.character ? G.character.id : 'balanced';
+  var frames = IMG.rideFrames && IMG.rideFrames[charId];
+  if (isRiding) {
+    rideFrameTick++;
+    if (rideFrameTick >= CONFIG.rideFrameInterval) {
+      rideFrameTick = 0;
+      rideFrameIdx = (rideFrameIdx + 1) % CONFIG.rideFrameCount;
+    }
+  }
+  var frame = frames && frames[rideFrameIdx];
+  if (frame && frame._loaded) {
+    var fh = 90, fw = fh * 215 / 378;
+    drawImageCover(frame, px - fw / 2, py - fh, fw, fh);
+  } else {
+    ctx.font = (isRiding ? '32px' : '30px') + ' sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🛵', px, py + 5);
+  }
+}
+
+function drawCloud(cx, cy, sz) {
+  ctx.beginPath();
+  ctx.arc(cx, cy, sz * 0.5, 0, Math.PI * 2);
+  ctx.arc(cx + sz * 0.35, cy - sz * 0.1, sz * 0.4, 0, Math.PI * 2);
+  ctx.arc(cx + sz * 0.6, cy, sz * 0.45, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// 共享路面绘制（用图片或Canvas回退）
+// 调整下面这些参数来匹配你的美术资源
+var ROAD_PARAMS = {
+  roadBottomMargin: 0.06,  // 路面底部距画布边缘的比例
+  roadTopWidth: 35,        // 路面在消失点的半宽（像素）
+  roadExtraWidth: 60,      // 路面整条边线向两侧扩宽（像素）
+  vanishY: 0,              // 消失点高度（画布高度的比例），0=屏幕最顶部
+  buildingWidth: 0.28,     // 单侧建筑占画布宽度的比例
+};
+
+function drawRoadScene(w, h, vy, speed, isRiding, showHUD) {
+  ctx.clearRect(0, 0, w, h);
+  var rl = w * ROAD_PARAMS.roadBottomMargin - ROAD_PARAMS.roadExtraWidth;
+  var rr = w * (1 - ROAD_PARAMS.roadBottomMargin) + ROAD_PARAMS.roadExtraWidth;
+  var vx = w / 2;
+  var tl = vx - ROAD_PARAMS.roadTopWidth - ROAD_PARAMS.roadExtraWidth;
+  var tr = vx + ROAD_PARAMS.roadTopWidth + ROAD_PARAMS.roadExtraWidth;
+  var cityMap = IMG.maps[CITIES[G.cityLevel].id] || {};
+  var skyImg = cityMap.skyBg, roadImg = cityMap.roadTex;
+  var leftBld = cityMap.bldLeft, rightBld = cityMap.bldRight;
+  var hasSky = skyImg && skyImg._loaded;
+  var hasRoad = roadImg && roadImg._loaded;
+  var hasLeft = leftBld && leftBld._loaded;
+  var hasRight = rightBld && rightBld._loaded;
+
+  // === 天空 ===
+  if (hasSky) {
+    var sih = skyImg.naturalHeight || skyImg.height;
+    if (sih) {
+      var sscrolled = SCENE.scrollY % sih;
+      var sy1 = -sih + sscrolled;
+      var sy2 = sy1 + sih;
+      ctx.drawImage(skyImg, 0, sy1, w, sih);
+      ctx.drawImage(skyImg, 0, sy2, w, sih);
+    } else {
+      ctx.drawImage(skyImg, 0, 0, w, h);
+    }
+  } else {
+    var skyGrad = ctx.createLinearGradient(0, 0, 0, vy);
+    skyGrad.addColorStop(0, '#1a1a4e'); skyGrad.addColorStop(0.5, '#3a6a9e'); skyGrad.addColorStop(1, '#7ab8d8');
+    ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, w, vy);
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    drawCloud((SCENE.scrollY * 0.08) % (w + 60) - 30, vy * 0.3, 45);
+  }
+
+  // === 左右建筑（实例堆叠：每0.1秒从顶部刷一张，向下滚动） ===
+  function updateAndDrawBlds(img, isLeft) {
+    var side = isLeft ? 'left' : 'right';
+    var now = performance.now();
+    var elapsed = (now - bldLastSpawn[side]) / 1000;
+    var spawnGap = 2;
+    var hasImg = img && img._loaded;
+    var ih = hasImg ? (img.naturalHeight || img.height) : 1;
+    var iw = hasImg ? (img.naturalWidth || img.width) : 1;
+    var baseBw = w * ROAD_PARAMS.buildingWidth * 5;
+    var ratio = ih / iw;
+    // 刷出时：底部贴齐天空底部 (vy+20)
+    var spawnBH = baseBw * 0.3 * ratio;
+    var spawnY = vy + 20 - spawnBH;
+
+    if (elapsed >= spawnGap) {
+      var spawnCount = Math.floor(elapsed / spawnGap);
+      bldLastSpawn[side] = now - (elapsed - spawnCount * spawnGap) * 1000;
+      for (var s = 0; s < spawnCount; s++) {
+        bldInstances[side].unshift({ y: spawnY });
+      }
+    }
+
+    if (!hasImg) return;
+
+    for (var i = bldInstances[side].length - 1; i >= 0; i--) {
+      bldInstances[side][i].y += speed;
+      if (bldInstances[side][i].y > h + 20) {
+        bldInstances[side].splice(i, 1);
+      }
+    }
+
+    for (var i = 0; i < bldInstances[side].length; i++) {
+      var by = bldInstances[side][i].y;
+      var tTop = Math.max(0, Math.min(1, (by - vy) / (h - vy)));
+      var tBot = Math.max(0, Math.min(1, (by - vy) / (h - vy)));
+      var scale = 0.3 + tTop * 0.7;
+      var bw = baseBw * scale;
+      var bh = bw * ratio;
+      var botY = by + bh;
+      var tEdge = Math.max(0, Math.min(1, (botY - vy) / (h - vy)));
+      // 楼房用扩宽前的路缘（不加 roadExtraWidth）
+      var origRl = w * ROAD_PARAMS.roadBottomMargin;
+      var origRr = w * (1 - ROAD_PARAMS.roadBottomMargin);
+      var origTl = vx - ROAD_PARAMS.roadTopWidth;
+      var origTr = vx + ROAD_PARAMS.roadTopWidth;
+      var roadEdgeX = isLeft
+        ? (origTl + (origRl - origTl) * tEdge)
+        : (origTr + (origRr - origTr) * tEdge);
+      var bx = isLeft ? (roadEdgeX - bw) : roadEdgeX;
+      ctx.drawImage(img, bx, by, bw, bh);
+    }
+  }
+  updateAndDrawBlds(leftBld, true);
+  updateAndDrawBlds(rightBld, false);
+
+  // 建筑Canvas回退
+  if (!hasLeft || !hasRight) {
+    for (var bi2 = 0; bi2 < SCENE.blds.length; bi2++) {
+      var b = SCENE.blds[bi2];
+      if ((b.side === 'left' && hasLeft) || (b.side === 'right' && hasRight)) continue;
+      var by = (b.y + SCENE.scrollY * 0.8) % (h + b.h);
+      if (by > h + b.h) by -= h + b.h;
+      if (by < -b.h) by += h + b.h;
+      var sideOff = Math.max(0, (1 - Math.min(1, Math.max(0, (by - vy) / (h - vy)))) * 30);
+      var bx2 = b.side === 'left' ? Math.max(0, rl - 35 - b.w) + sideOff : Math.min(w, rr + 35) - sideOff - b.w;
+      ctx.fillStyle = 'hsl(' + b.hue + ',20%,' + Math.round(15 + (1 - by / h) * 10) + '%)';
+      ctx.fillRect(bx2 + shakeX, by - b.h + shakeY, b.w, b.h);
+    }
+  }
+
+  // === 路面（透视梯形 + 无缝纹理） ===
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(rl + shakeX, h + shakeY); ctx.lineTo(tl + shakeX, vy + shakeY);
+  ctx.lineTo(tr + shakeX, vy + shakeY); ctx.lineTo(rr + shakeX, h + shakeY);
+  ctx.closePath(); ctx.clip();
+
+  if (hasRoad) {
+    var rih = roadImg.naturalHeight || roadImg.height;
+    var scrolled2 = SCENE.scrollY % rih;
+    var ry1 = vy - rih + scrolled2;
+    var ry2 = ry1 + rih;
+    if (ry1 > vy) { ry1 -= rih; ry2 -= rih; }
+    ctx.drawImage(roadImg, 0, ry1, w, rih);
+    ctx.drawImage(roadImg, 0, ry2, w, rih);
+  } else {
+    ctx.fillStyle = '#3a3a3a'; ctx.fillRect(0, 0, w, h);
+    var sp = (SCENE.scrollY % 50) / 50;
+    for (var di = 0; di < 16; di++) {
+      var t = (di / 16) + sp; if (t > 1) t -= 1;
+      var dw = 2 + 7 * (1 - t);
+      var dy = vy + (h - vy) * t;
+      var alpha = 0.2 + 0.6 * (1 - t);
+      ctx.fillStyle = 'rgba(255,255,255,' + alpha + ')';
+      ctx.fillRect(vx - dw / 2 + shakeX, dy - 1 + shakeY, dw, 2);
+    }
+  }
+  ctx.restore();
+
+  // 路边线
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(rl + shakeX, h + shakeY); ctx.lineTo(tl + shakeX, vy + shakeY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(rr + shakeX, h + shakeY); ctx.lineTo(tr + shakeX, vy + shakeY); ctx.stroke();
+
+  // === 行人 ===
+  for (var pi = SCENE.peds.length - 1; pi >= 0; pi--) {
+    var p = SCENE.peds[pi];
+    p.y += p.speed * (G.rideSpeed || CONFIG.rideBasePixelsPerSec) * 0.3;
+    if (p.y > h + 40) { SCENE.peds.splice(pi, 1); continue; }
+    var scale = Math.max(0.15, 1 - (p.y - vy) / (h - vy));
+    var psize = Math.round(10 + scale * 16);
+    var px = p.side === 'left' ? rl - 18 - scale * 12 : rr + 18 + scale * 12;
+    ctx.font = psize + 'px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(p.emoji, px + shakeX, p.y + shakeY);
+  }
+
+  // === 玩家 ===
+  drawPlayerRider(vx + shakeX, h - 55 + shakeY, isRiding);
+  if (isRiding && G.rideSpeed > CONFIG.rideBasePixelsPerSec * 1.3) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1;
+    for (var si = 0; si < 4; si++) {
+      var sx = vx - 30 + si * 20;
+      ctx.beginPath();
+      ctx.moveTo(sx + shakeX, h - 55 + shakeY);
+      ctx.lineTo(sx + shakeX, h - 40 - Math.random() * 25 + shakeY);
+      ctx.stroke();
+    }
+  }
+
+  // === HUD ===
+  if (showHUD !== false) {
+    drawNavOverlay(w, h, vy);
+    drawMiniMap(w, h);
+    if (G.rideTotal > 0) {
+      var pct = Math.max(0, G.rideDist / G.rideTotal);
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(w * 0.1, 46, w * 0.8, 4);
+      var bc = pct > 0.3 ? '#2ecc71' : pct > 0.1 ? '#f0a500' : '#e94560';
+      ctx.fillStyle = bc; ctx.fillRect(w * 0.1, 46, w * 0.8 * (1 - pct), 4);
+    }
+    var kmh = Math.round((G.rideSpeed || CONFIG.rideBasePixelsPerSec) * 5);
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(w - 58, 52, 50, 18);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(kmh + ' km/h', w - 14, 65);
+  }
+}
+
+function drawRoadView() {
+  var w = canvas.width, h = canvas.height;
+  drawRoadScene(w, h, h * ROAD_PARAMS.vanishY, G.rideSpeed, true);
+}
+
+// ============================================================
+// 图片资源（可选替换为真实图片）
+// 图片存放路径: images/riders/xxx.png  images/scooters/xxx.png  images/shop/xxx.png
+// 如果不提供图片，会自动使用Canvas绘制替代
+// ============================================================
+// 图片资源管理
+var IMG = {};
+// 图片资源管理
+var IMG = {};
+
+// 居中剪裁绘制：图片以cover方式填充目标区域，超出部分居中裁切
+function drawImageCover(img, dx, dy, dw, dh) {
+  if (!img || !img._loaded) return;
+  var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  if (!iw || !ih) { ctx.drawImage(img, dx, dy, dw, dh); return; }
+  var targetRatio = dw / dh, sourceRatio = iw / ih;
+  var sx, sy, sw, sh;
+  if (sourceRatio > targetRatio) {
+    // 图片更宽，裁左右
+    sh = ih;
+    sw = ih * targetRatio;
+    sx = (iw - sw) / 2;
+    sy = 0;
+  } else {
+    // 图片更高，裁上下
+    sw = iw;
+    sh = iw / targetRatio;
+    sx = 0;
+    sy = (ih - sh) / 2;
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+(function preloadImages() {
+  var toLoad = {
+    foodshopBg: 'images/shop/foodshop-bg.png',
+    shopnameBg: 'images/shop/shopname-bg.png',
+    garageBg: 'images/shop/garage-bg.png',
+    rider_balanced: 'images/riders/balanced.png',
+    rider_athlete: 'images/riders/athlete.png',
+    rider_mechanic: 'images/riders/mechanic.png',
+    rider_veteran: 'images/riders/veteran.png',
+    rider_courier: 'images/riders/courier.png',
+    scooter_basic: 'images/scooters/basic.png',
+    scooter_upgraded: 'images/scooters/upgraded.png',
+    scooter_maxed: 'images/scooters/maxed.png',
+  };
+  // 道路场景图层 & 封面 — 按城市加载
+  IMG.maps = {};
+  IMG.cityCovers = {};
+  CITIES.forEach(function(c) {
+    var f = c.folder;
+    IMG.maps[c.id] = {};
+    ['skyBg','bldLeft','bldRight','roadTex'].forEach(function(k) {
+      var fn = { skyBg:'sky.png', bldLeft:'buildings_left.png', bldRight:'buildings_right.png', roadTex:'road.png' }[k];
+      var img = new Image();
+      img._loaded = false;
+      img.onload = function() { this._loaded = true; };
+      img.onerror = function() { this._error = true; };
+      img.src = 'images/maps/' + f + '/' + fn;
+      IMG.maps[c.id][k] = img;
+    });
+    // 封面
+    var cover = new Image();
+    cover._loaded = false;
+    cover.onload = function() { this._loaded = true; };
+    cover.onerror = function() { this._error = true; };
+    cover.src = 'images/maps/' + f + '/cover.png';
+    IMG.cityCovers[c.id] = cover;
+  });
+
+  for (var key in toLoad) {
+    IMG[key] = new Image();
+    IMG[key]._loaded = false;
+    IMG[key].onload = function() { this._loaded = true; };
+    IMG[key].onerror = function() { this._error = true; };
+    IMG[key].src = toLoad[key];
+  }
+  // 动态加载骑行帧: images/ride/{角色id}_{帧号}.png
+  IMG.intro = [];
+  for (var f = 0; f < CONFIG.introImageCount; f++) {
+    var intro = new Image();
+    intro._loaded = false;
+    intro.onload = function() { this._loaded = true; };
+    intro.onerror = function() { this._error = true; };
+    intro._loaded = false;
+    intro.onload = function() { this._loaded = true; };
+    intro.onerror = function() { this._error = true; };
+    intro.src = 'images/intro/intro_' + f + '.png';
+    if (intro.complete) intro._loaded = true;
+    IMG.intro.push(intro);
+  }
+  IMG.rideFrames = {};
+  CHARACTERS.forEach(function(c) {
+    IMG.rideFrames[c.id] = [];
+    for (var f = 0; f < CONFIG.rideFrameCount; f++) {
+      var frame = new Image();
+      frame._loaded = false;
+      frame.onload = function() { this._loaded = true; };
+      frame.onerror = function() { this._error = true; };
+      frame._loaded = false;
+      frame.onload = function() { this._loaded = true; };
+      frame.onerror = function() { this._error = true; };
+      frame.src = 'images/ride/' + c.id + '_' + f + '.png';
+      if (frame.complete) frame._loaded = true;
+      IMG.rideFrames[c.id].push(frame);
+    }
+  });
+})();
+
+var introIndex = 0;
+
+function draw() {
+  if (G.phase === 'intro') { drawIntro(); return; }
+  if (G.phase === 'city_cover') { drawCityCover(); return; }
+  if (G.phase === 'char_select') { drawCharacterSelectScene(); return; }
+  if (G.phase === 'upgrade') { drawRepairShopScene(); return; }
+  if (G.phase === 'waiting_pickup') { drawRestaurantScene(); return; }
+  // 所有其他阶段：持续显示道路画面
+  if (G.riding) { drawRoadView(); }
+  else { drawParkedRoadView(); }
+}
+
+// ============================================================
+// 驻车道路画面（非骑行时持续显示，慢速滚动）
+// ============================================================
+var idleAnimId = null;
+
+function drawParkedRoadView() {
+  // 慢速背景滚动
+  SCENE.scrollY += 1.2;
+  if (SCENE.scrollY > 10000) SCENE.scrollY -= 10000;
+  for (var i = 0; i < SCENE.blds.length; i++) {
+    SCENE.blds[i].y += 1;
+    if (SCENE.blds[i].y > canvas.height + SCENE.blds[i].h) {
+      SCENE.blds[i].y -= canvas.height + SCENE.blds[i].h * 2;
+      SCENE.blds[i].side = Math.random() > 0.5 ? 'left' : 'right';
+    }
+  }
+  if (Math.random() < 0.01) spawnPed();
+
+  var w = canvas.width, h = canvas.height;
+  var vy = h * ROAD_PARAMS.vanishY;
+  drawRoadScene(w, h, vy, 1.2, false);
+
+  // 场景标签
+  var label = '';
+  if (G.phase === 'ordering') label = '📋 挑选订单中';
+  else if (G.phase === 'waiting_pickup') label = '🏪 等待取餐';
+  else if (G.phase === 'settlement') label = '📊 结算';
+  else label = '🛵 ' + cityName();
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.fillRect(w / 2 - 55, h - 20, 110, 18);
+  ctx.fillStyle = '#fff';
+  ctx.font = '11px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, w / 2, h - 7);
+}
+
+// 空闲动画循环
+function startIdleLoop() {
+  if (idleAnimId) return;
+  function loop() {
+    if (G.riding || G.phase === 'char_select' || G.phase === 'upgrade' || G.phase === 'waiting_pickup' || G.phase === 'city_cover' || G.phase === 'intro') {
+      idleAnimId = null; return;
+    }
+    drawParkedRoadView();
+    idleAnimId = requestAnimationFrame(loop);
+  }
+  idleAnimId = requestAnimationFrame(loop);
+}
+
+// ============================================================
+// 十字路口 / T字路口场景
+// ============================================================
+function drawIntersectionScene() {
+  var w = canvas.width, h = canvas.height;
+  var vx = w / 2, vy = h * 0.28;
+  ctx.clearRect(0, 0, w, h);
+
+  // 天空
+  var skyGrad = ctx.createLinearGradient(0, 0, 0, vy);
+  skyGrad.addColorStop(0, '#1a1a4e'); skyGrad.addColorStop(0.6, '#3a6a9e'); skyGrad.addColorStop(1, '#7ab8d8');
+  ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, w, vy);
+
+  // 横向主路（贯穿画面）
+  ctx.fillStyle = '#444';
+  ctx.beginPath();
+  ctx.moveTo(0, vy + 20); ctx.lineTo(w, vy + 20);
+  ctx.lineTo(w, vy + 70); ctx.lineTo(0, vy + 70);
+  ctx.closePath(); ctx.fill();
+  // 横路中线
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1; ctx.setLineDash([8, 12]);
+  ctx.beginPath(); ctx.moveTo(0, vy + 45); ctx.lineTo(w, vy + 45); ctx.stroke(); ctx.setLineDash([]);
+
+  // 自己来的路（下方）
+  var rl = w * 0.05, rr = w * 0.95;
+  var tl = vx - 35, tr = vx + 35;
+  ctx.fillStyle = '#3a3a3a';
+  ctx.beginPath();
+  ctx.moveTo(rl, h); ctx.lineTo(tl, vy + 55); ctx.lineTo(tr, vy + 55); ctx.lineTo(rr, h);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(rl, h); ctx.lineTo(tl, vy + 55); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(rr, h); ctx.lineTo(tr, vy + 55); ctx.stroke();
+
+  // === 三条可选路径 ===
+  var rtMain = effRouteTime('main_road'), rtAlley = effRouteTime('alley'), rtRed = effRouteTime('red_light');
+
+  // 路径一：大路（直行左道，宽大明亮）
+  ctx.fillStyle = '#4a6a4a';
+  ctx.beginPath();
+  ctx.moveTo(vx - 35, vy + 55); ctx.lineTo(vx - 50, vy + 10);
+  ctx.lineTo(vx - 20, vy + 5); ctx.lineTo(vx - 5, vy + 45);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#2ecc71'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(vx - 35, vy + 55); ctx.lineTo(vx - 50, vy + 10); ctx.stroke();
+
+  // 路径二：小巷（右拐，窄小暗色）
+  ctx.fillStyle = '#3a2a1a';
+  ctx.beginPath();
+  ctx.moveTo(vx + 5, vy + 48); ctx.lineTo(vx + 20, vy + 5);
+  ctx.lineTo(vx + 55, vy + 12); ctx.lineTo(vx + 35, vy + 55);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#f0a500'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(vx + 5, vy + 48); ctx.lineTo(vx + 20, vy + 5); ctx.stroke();
+
+  // 路径三：闯红灯（直行，前方有红绿灯）
+  ctx.fillStyle = '#3a2a2a';
+  ctx.beginPath();
+  ctx.moveTo(vx - 5, vy + 40); ctx.lineTo(vx - 2, vy - 5);
+  ctx.lineTo(vx + 8, vy - 5); ctx.lineTo(vx + 5, vy + 40);
+  ctx.closePath(); ctx.fill();
+
+  // 红绿灯杆
+  ctx.fillStyle = '#555';
+  ctx.fillRect(vx + 3, vy - 25, 3, 30);
+  // 红灯亮
+  ctx.fillStyle = '#ff0000';
+  ctx.beginPath(); ctx.arc(vx + 5, vy - 18, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,0,0,0.4)';
+  ctx.beginPath(); ctx.arc(vx + 5, vy - 18, 10, 0, Math.PI * 2); ctx.fill();
+
+  // === 路径标签 ===
+  // 大路标签
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillRect(vx - 70, vy + 20, 52, 28);
+  ctx.fillStyle = '#2ecc71'; ctx.font = 'bold 12px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('🛣️ 大路', vx - 44, vy + 32);
+  ctx.fillStyle = '#aaa'; ctx.font = '9px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('~'+rtMain.min+'-'+rtMain.max+'s', vx - 44, vy + 44);
+
+  // 小巷标签
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillRect(vx + 20, vy + 18, 52, 28);
+  ctx.fillStyle = '#f0a500'; ctx.font = 'bold 12px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('🏘️ 小巷', vx + 46, vy + 30);
+  ctx.fillStyle = '#aaa'; ctx.font = '9px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('~'+rtAlley.min+'-'+rtAlley.max+'s', vx + 46, vy + 42);
+
+  // 闯红灯标签
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillRect(vx - 24, vy - 15, 58, 28);
+  ctx.fillStyle = '#e94560'; ctx.font = 'bold 12px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('🚦 闯红灯', vx + 5, vy - 3);
+  ctx.fillStyle = '#aaa'; ctx.font = '9px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('~'+rtRed.min+'-'+rtRed.max+'s', vx + 5, vy + 9);
+
+  // 交叉路口建筑
+  ctx.fillStyle = '#4a4a5a'; ctx.fillRect(w * 0.02, vy - 15, 35, 55);
+  ctx.fillStyle = '#3a3a5a'; ctx.fillRect(w * 0.88, vy - 10, 35, 50);
+
+  // 小地图
+  drawMiniMap(w, h);
+
+  // 玩家车辆
+  // 玩家
+  drawPlayerRider(vx, h - 35, false);
+
+  // 底部提示
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(w * 0.1, h - 22, w * 0.8, 20);
+  ctx.fillStyle = '#fff';
+  ctx.font = '11px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('👆 点击画布中的路径选择方向，或点击下方按钮', vx, h - 7);
+}
+
+// ============================================================
+// 商家店面场景
+// ============================================================
+function drawRestaurantScene() {
+  var w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  var restNode = G._currentRestaurant || {};
+  var isSlow = restNode.speed === 'slow';
+  var isMall = restNode.location === 'mall';
+  var isWalk = restNode.approach === 'walk';
+  var hasBgImg = IMG.foodshopBg && IMG.foodshopBg._loaded;
+  var hasSignImg = IMG.shopnameBg && IMG.shopnameBg._loaded;
+
+  if (hasBgImg) {
+    // === 使用真实图片 ===
+    // 天空
+    var skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.15);
+    skyGrad.addColorStop(0, '#1a1a4e'); skyGrad.addColorStop(1, '#5a8abe');
+    ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, w, h * 0.15);
+
+    // 店铺背景图（铺满中间区域）
+    var bgH = h * 0.65, bgY = h * 0.08;
+    drawImageCover(IMG.foodshopBg, 0, bgY, w, bgH);
+
+    // 招牌（叠加在店铺上方）
+    var signH = Math.round(h * 0.1), signY = h * 0.02;
+    if (hasSignImg) {
+      drawImageCover(IMG.shopnameBg, w * 0.15, signY, w * 0.7, signH + 10);
+    }
+    // 招牌文字
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 15px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(restNode.name || '商家', w / 2, signY + signH - 4);
+
+    // 街道地面
+    ctx.fillStyle = '#444';
+    ctx.fillRect(0, h * 0.73, w, h * 0.27);
+    ctx.fillStyle = '#555';
+    ctx.fillRect(0, h * 0.73, w, 2);
+
+  } else {
+    // === Canvas绘制（图片未加载时的回退） ===
+    var skyGrad2 = ctx.createLinearGradient(0, 0, 0, h * 0.3);
+    skyGrad2.addColorStop(0, '#1a1a4e'); skyGrad2.addColorStop(1, '#5a8abe');
+    ctx.fillStyle = skyGrad2; ctx.fillRect(0, 0, w, h * 0.3);
+
+    ctx.fillStyle = '#555'; ctx.fillRect(0, h * 0.55, w, h * 0.45);
+    ctx.fillStyle = '#444'; ctx.fillRect(0, h * 0.55, w, 2);
+
+    var wallColor = isMall ? '#5a4a6a' : '#4a6a5a';
+    ctx.fillStyle = wallColor;
+    ctx.fillRect(w * 0.1, h * 0.12, w * 0.8, h * 0.43);
+
+    ctx.fillStyle = '#8b4513';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.05, h * 0.12); ctx.lineTo(w / 2, h * 0.02); ctx.lineTo(w * 0.95, h * 0.12);
+    ctx.closePath(); ctx.fill();
+
+    var signColor = isSlow ? '#e74c3c' : '#2ecc71';
+    ctx.fillStyle = signColor;
+    ctx.fillRect(w * 0.2, h * 0.14, w * 0.6, 30);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 14px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText((restNode.name || '商家'), w / 2, h * 0.14 + 20);
+
+    ctx.fillStyle = '#3a2a1a';
+    ctx.fillRect(w * 0.35, h * 0.3, w * 0.3, h * 0.25);
+    ctx.fillStyle = '#ffd700';
+    ctx.fillRect(w * 0.37, h * 0.33, w * 0.26, h * 0.1);
+    ctx.fillRect(w * 0.37, h * 0.45, w * 0.26, h * 0.1);
+
+    ctx.fillStyle = 'rgba(255,220,100,0.6)';
+    ctx.fillRect(w * 0.15, h * 0.22, w * 0.12, h * 0.1);
+    ctx.fillRect(w * 0.73, h * 0.22, w * 0.12, h * 0.1);
+
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(w * 0.3, h * 0.24, w * 0.4, 3);
+  }
+
+  // === 动态元素（Canvas绘制，叠加在背景之上） ===
+
+  // 出餐快/慢的差异
+  if (isSlow) {
+    var riders = ['🛵','🏃','🏍️','🛵','🏃‍♂️','🛵'];
+    for (var ri = 0; ri < 5; ri++) {
+      var rx = w * 0.15 + ri * w * 0.14;
+      var ry = h * 0.48 + (ri % 2) * 12;
+      ctx.font = '18px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(riders[ri], rx, ry);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(w * 0.25, h * 0.63, w * 0.5, 20);
+    ctx.fillStyle = '#e74c3c';
+    ctx.font = 'bold 11px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillText('🔥 商家火爆，多位骑手排队中...', w / 2, h * 0.63 + 13);
+  } else {
+    ctx.font = '20px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('🛵', w * 0.7, h * 0.5);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(w * 0.3, h * 0.63, w * 0.4, 20);
+    ctx.fillStyle = '#2ecc71';
+    ctx.font = 'bold 11px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillText('✅ 即取即走', w / 2, h * 0.63 + 13);
+  }
+
+  if (isMall) {
+    ctx.fillStyle = 'rgba(155,89,182,0.85)';
+    ctx.fillRect(w * 0.32, h * 0.55, w * 0.36, 18);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 10px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillText('🏬 商场内 · 需步行进入', w / 2, h * 0.55 + 12);
+  }
+  if (isWalk) {
+    ctx.fillStyle = 'rgba(230,126,34,0.85)';
+    ctx.fillRect(w * 0.32, h * 0.68, w * 0.36, 18);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 10px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillText('🅿️ 停车后需步行一段', w / 2, h * 0.68 + 12);
+  }
+
+  // 小地图 + 玩家
+  drawMiniMap(w, h);
+  drawPlayerRider(w / 2, h - 35, false);
+}
+
+// ============================================================
+// 导航路线叠加层
+// ============================================================
+function drawNavOverlay(w, h, vy) {
+  if (G.phase === 'ordering' || G.phase === 'settlement' || G.phase === 'idle') return;
+
+  // 导航条背景
+  var navY = 18, navH = 24, navW = w * 0.75, navX = (w - navW) / 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(navX, navY, navW, navH);
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(navX, navY, navW, navH);
+
+  if (G.riding && G.rideTotal > 0) {
+    // 总路线
+    var routeY = navY + navH / 2;
+    var lineStart = navX + 8, lineEnd = navX + navW - 8;
+    var lineW = lineEnd - lineStart;
+
+    // 背景路线
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(lineStart, routeY); ctx.lineTo(lineEnd, routeY); ctx.stroke();
+
+    // 已走路线
+    var pct = 1 - (G.rideDist / G.rideTotal);
+    ctx.strokeStyle = '#2ecc71';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(lineStart, routeY); ctx.lineTo(lineStart + lineW * Math.min(1, pct), routeY); ctx.stroke();
+
+    // 当前进度点
+    var curX = lineStart + lineW * Math.min(1, pct);
+    ctx.fillStyle = '#ffd700';
+    ctx.beginPath(); ctx.arc(curX, routeY, 4, 0, Math.PI * 2); ctx.fill();
+
+    // 标记路口位置
+    for (var i = 0; i < G.rideIntersections.length; i++) {
+      var interPct = 1 - (G.rideIntersections[i] / G.rideTotal);
+      var interX = lineStart + lineW * interPct;
+      var passed = G.rideDist <= G.rideIntersections[i];
+      ctx.fillStyle = passed ? '#e94560' : '#888';
+      ctx.beginPath();
+      if (passed) {
+        // 菱形（前方路口）
+        ctx.moveTo(interX, routeY - 5); ctx.lineTo(interX + 4, routeY);
+        ctx.lineTo(interX, routeY + 5); ctx.lineTo(interX - 4, routeY);
+      } else {
+        ctx.arc(interX, routeY, 3, 0, Math.PI * 2);
+      }
+      ctx.closePath(); ctx.fill();
+    }
+
+    // 终点标记
+    ctx.fillStyle = '#e94560';
+    ctx.beginPath(); ctx.arc(lineEnd, routeY, 4, 0, Math.PI * 2); ctx.fill();
+
+    // 导航文字
+    ctx.fillStyle = '#fff';
+    ctx.font = '9px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    var destName = G.deliveringOrderId ? (CUSTOMERS.find(function(c){ return G.currentOrders.some(function(o){ return o.id===G.deliveringOrderId && o.customerId===c.id; }); }) || {}).name : '';
+    if (!destName) {
+      // 找当前配送订单的顾客名
+      var curOrder = G.currentOrders.find(function(o){ return o.id === G.deliveringOrderId; });
+      destName = curOrder ? curOrder.customerName : '';
+    }
+    ctx.fillText('📍 ' + destName, w / 2, navY + 7);
+  } else {
+    // 非骑行时显示简略信息
+    ctx.fillStyle = '#fff';
+    ctx.font = '9px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🧭 导航 · ' + cityName(), w / 2, navY + navH / 2 + 3);
+  }
+}
+
+// ============================================================
+// 小地图（城市路线图，右下角）
+// ============================================================
+function drawMiniMap(w, h) {
+  var mapSize = 105, margin = 6;
+  var mx = w - mapSize - margin, my = h - mapSize - margin - 15;
+
+  // 背景
+  ctx.fillStyle = 'rgba(10,10,30,0.75)';
+  ctx.fillRect(mx - 2, my - 2, mapSize + 4, mapSize + 4);
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(mx - 2, my - 2, mapSize + 4, mapSize + 4);
+
+  // 标题
+  ctx.fillStyle = '#fff';
+  ctx.font = '8px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('🗺️ ' + cityName(), mx + mapSize / 2, my - 5);
+
+  // 缩放函数
+  function sx(v) { return mx + (v / 100) * mapSize; }
+  function sy(v) { return my + (v / 100) * mapSize; }
+
+  // 道路
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth = 1;
+  var drawnEdges = {};
+  MINIMAP.edges.forEach(function(e){
+    var key = [e[0],e[1]].sort().join('-');
+    if (drawnEdges[key]) return;
+    drawnEdges[key] = true;
+    var a = MINIMAP.nodes.find(function(n){ return n.id===e[0]; });
+    var b = MINIMAP.nodes.find(function(n){ return n.id===e[1]; });
+    if (a && b) {
+      ctx.beginPath(); ctx.moveTo(sx(a.x), sy(a.y)); ctx.lineTo(sx(b.x), sy(b.y)); ctx.stroke();
+    }
+  });
+
+  // 节点
+  MINIMAP.nodes.forEach(function(n){
+    var nx = sx(n.x), ny = sy(n.y);
+    if (n.type === 'restaurant') {
+      ctx.fillStyle = '#e94560'; ctx.beginPath(); ctx.arc(nx, ny, 4, 0, Math.PI*2); ctx.fill();
+    } else if (n.type === 'customer') {
+      ctx.fillStyle = '#3498db'; ctx.beginPath(); ctx.arc(nx, ny, 3.5, 0, Math.PI*2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#666'; ctx.beginPath(); ctx.arc(nx, ny, 2, 0, Math.PI*2); ctx.fill();
+    }
+  });
+
+  // 高亮当前取餐餐厅
+  if (G._currentRestaurant) {
+    var rn = MINIMAP.nodes.find(function(n){ return n.id === G._currentRestaurant.id; });
+    if (rn) {
+      ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx(rn.x), sy(rn.y), 7, 0, Math.PI*2); ctx.stroke();
+    }
+  }
+
+  // 玩家当前位置（移动的点）
+  if (G.riding && G._rideFromId && G._rideToId && G.rideTotal > 0) {
+    var fromNode = MINIMAP.nodes.find(function(n){ return n.id === G._rideFromId; });
+    var toNode = MINIMAP.nodes.find(function(n){ return n.id === G._rideToId; });
+    if (fromNode && toNode) {
+      var progress = 1 - (G.rideDist / G.rideTotal);
+      var px = sx(fromNode.x + (toNode.x - fromNode.x) * progress);
+      var py = sy(fromNode.y + (toNode.y - fromNode.y) * progress);
+      // 脉冲光晕
+      var pulse = Math.sin(Date.now() / 300) * 0.3 + 0.7;
+      ctx.fillStyle = 'rgba(255,215,0,' + (0.3 + pulse * 0.5) + ')';
+      ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
+      // 实心点
+      ctx.fillStyle = '#ffd700';
+      ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+      // 白色边框
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.stroke();
+    }
+  } else if (!G.riding && G._currentRestaurant) {
+    // 驻车时：停在当前餐厅位置
+    var rn = MINIMAP.nodes.find(function(n){ return n.id === G._currentRestaurant.id; });
+    if (rn) {
+      var pulse2 = Math.sin(Date.now() / 500) * 0.3 + 0.7;
+      ctx.fillStyle = 'rgba(255,215,0,' + (0.3 + pulse2 * 0.5) + ')';
+      ctx.beginPath(); ctx.arc(sx(rn.x), sy(rn.y), 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd700';
+      ctx.beginPath(); ctx.arc(sx(rn.x), sy(rn.y), 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(sx(rn.x), sy(rn.y), 4, 0, Math.PI * 2); ctx.stroke();
+    }
+  } else if (!G.riding && G.deliveringOrderId) {
+    // 驻车时：停在当前配送目的地
+    var curOrder2 = G.currentOrders.find(function(o){ return o.id === G.deliveringOrderId; });
+    if (curOrder2) {
+      var cn2 = MINIMAP.nodes.find(function(n){ return n.id === curOrder2.customerId; });
+      if (cn2) {
+        ctx.fillStyle = '#ffd700';
+        ctx.beginPath(); ctx.arc(sx(cn2.x), sy(cn2.y), 4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  // 高亮当前配送目的地
+  if (G.deliveringOrderId) {
+    var curOrder = G.currentOrders.find(function(o){ return o.id === G.deliveringOrderId; });
+    if (curOrder) {
+      var cn = MINIMAP.nodes.find(function(n){ return n.id === curOrder.customerId; });
+      if (cn) {
+        ctx.strokeStyle = '#ff4444'; ctx.lineWidth = 2; ctx.setLineDash([2,2]);
+        ctx.beginPath(); ctx.arc(sx(cn.x), sy(cn.y), 7, 0, Math.PI*2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+  }
+
+  // 图例
+  ctx.fillStyle = '#e94560'; ctx.beginPath(); ctx.arc(mx + 8, my + mapSize - 8, 3, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#aaa'; ctx.font = '7px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('商家', mx + 14, my + mapSize - 5);
+  ctx.fillStyle = '#3498db'; ctx.beginPath(); ctx.arc(mx + 38, my + mapSize - 8, 3, 0, Math.PI*2); ctx.fill();
+  ctx.fillText('顾客', mx + 44, my + mapSize - 5);
+}
+
+// 路口点击处理
+var interClickZones = {}; // 动态计算
+
+canvas.addEventListener('click', function(e) {
+  if (G.phase !== 'intersection') return;
+  var rect = canvas.getBoundingClientRect();
+  var x = e.clientX - rect.left;
+  var y = e.clientY - rect.top;
+  var w = canvas.width, h = canvas.height;
+  var vx = w / 2, vy = h * 0.28;
+
+  // 判断点击区域
+  if (x < vx - 10 && y > vy && y < vy + 80) {
+    pickRoute('main_road'); // 左侧 → 大路
+  } else if (x > vx + 10 && y > vy && y < vy + 80) {
+    pickRoute('alley'); // 右侧 → 小巷
+  } else if (Math.abs(x - vx) < 25 && y > vy - 30 && y < vy + 20) {
+    pickRoute('red_light'); // 中间上方 → 闯红灯
+  }
+});
+
+// ============================================================
+// 角色选择场景
+// ============================================================
+var charSelectIdx = 0; // 当前预览的角色索引
+var charColors = ['#3498db','#e74c3c','#f39c12','#9b59b6','#2ecc71'];
+var scooterStyles = [
+  { body:'#3498db', wheel:'#333', desc:'标准电瓶车' },
+  { body:'#95a5a6', wheel:'#555', desc:'老旧电瓶车' },
+  { body:'#e74c3c', wheel:'#111', desc:'改装高速车' },
+  { body:'#7f8c8d', wheel:'#444', desc:'耐用老车' },
+  { body:'#f39c12', wheel:'#333', desc:'大容量车' },
+];
+
+function drawCharacterSelectScene() {
+  var w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // 背景
+  var bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#1a1a3e'); bg.addColorStop(0.5, '#2a3a5e'); bg.addColorStop(1, '#3a5a3e');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+  // 地面
+  ctx.fillStyle = '#555'; ctx.fillRect(0, h * 0.75, w, h * 0.25);
+  ctx.fillStyle = '#444'; ctx.fillRect(0, h * 0.75, w, 3);
+
+  // 展示当前选中的角色
+  var c = CHARACTERS[charSelectIdx];
+
+  // 角色名字标题
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 18px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(c.icon + ' ' + c.name, w / 2, 35);
+
+  // 尝试加载角色立绘和电瓶车图片
+  var riderImg = IMG['rider_' + c.id];
+  var hasRider = riderImg && riderImg._loaded;
+
+  if (hasRider) {
+    // 角色立绘（人+车在同一张图）
+    var riderH = h * 0.52, riderW = riderH * 0.9;
+    drawImageCover(riderImg, w / 2 - riderW / 2, h * 0.18, riderW, riderH);
+  } else {
+    drawRider(w / 2, h * 0.45, charColors[charSelectIdx], charSelectIdx);
+    drawScooter(w / 2, h * 0.65, scooterStyles[charSelectIdx], 1.0);
+  }
+
+  // 属性标签
+  var attrs = [];
+  for (var k in c.initUpgrades) {
+    if (c.initUpgrades[k] > 0) { var u = UPGRADES.find(function(x){ return x.id===k; }); attrs.push(u.icon + '+' + c.initUpgrades[k]); }
+  }
+  ctx.fillStyle = '#2ecc71';
+  ctx.font = 'bold 13px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('优势: ' + (attrs.length ? attrs.join(' ') : '均衡'), w / 2, h * 0.82);
+
+  var caps = [];
+  for (var k in c.caps) {
+    var u2 = UPGRADES.find(function(x){ return x.id===k; });
+    if (c.caps[k] < u2.maxLevel) caps.push(u2.icon + '上限' + c.caps[k]);
+  }
+  ctx.fillStyle = '#e94560';
+  ctx.font = 'bold 13px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('限制: ' + (caps.length ? caps.join(' ') : '无'), w / 2, h * 0.88);
+
+  // 左右切换箭头
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = '28px sans-serif';
+  ctx.fillText('◀', 30, h * 0.55);
+  ctx.fillText('▶', w - 30, h * 0.55);
+
+  // 页码指示器
+  for (var i = 0; i < CHARACTERS.length; i++) {
+    ctx.beginPath();
+    ctx.arc(w / 2 - 40 + i * 20, h * 0.93, 4, 0, Math.PI * 2);
+    ctx.fillStyle = i === charSelectIdx ? '#fff' : 'rgba(255,255,255,0.3)';
+    ctx.fill();
+  }
+
+  // 点击区域提示
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.font = '11px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('◀▶ 左右滑动切换角色 | 点击下方卡片确认选择', w / 2, h - 12);
+}
+
+function drawScooter(cx, cy, style, scale) {
+  var s = scale;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+
+  // 车身
+  ctx.fillStyle = style.body;
+  ctx.beginPath();
+  ctx.roundRect(-35, -15, 70, 28, 10);
+  ctx.fill();
+
+  // 座椅
+  ctx.fillStyle = '#222';
+  ctx.fillRect(-5, -20, 25, 8);
+
+  // 前轮
+  ctx.fillStyle = style.wheel;
+  ctx.beginPath(); ctx.arc(-22, 20, 14, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#888';
+  ctx.beginPath(); ctx.arc(-22, 20, 5, 0, Math.PI * 2); ctx.fill();
+
+  // 后轮
+  ctx.fillStyle = style.wheel;
+  ctx.beginPath(); ctx.arc(22, 20, 14, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#888';
+  ctx.beginPath(); ctx.arc(22, 20, 5, 0, Math.PI * 2); ctx.fill();
+
+  // 车把
+  ctx.strokeStyle = '#ccc'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-15, -12); ctx.lineTo(-18, -30); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-18, -30); ctx.lineTo(-28, -28); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-18, -30); ctx.lineTo(-8, -30); ctx.stroke();
+
+  // 外卖箱
+  ctx.fillStyle = '#f0a500';
+  ctx.fillRect(8, -18, 22, 16);
+  ctx.fillStyle = '#fff';
+  ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('📦', 19, -4);
+
+  // 车灯
+  ctx.fillStyle = '#ffd700';
+  ctx.beginPath(); ctx.arc(-35, -2, 4, 0, Math.PI * 2); ctx.fill();
+
+  ctx.restore();
+}
+
+function drawRider(cx, cy, color, idx) {
+  ctx.save(); ctx.translate(cx, cy);
+  // 身体
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(0, -10, 12, 0, Math.PI * 2); ctx.fill();
+  // 头盔
+  ctx.fillStyle = '#333';
+  ctx.beginPath(); ctx.arc(0, -22, 10, Math.PI, 0); ctx.fill();
+  ctx.fillRect(-11, -24, 22, 6);
+  // 眼睛
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(-4, -26, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(4, -26, 2, 0, Math.PI * 2); ctx.fill();
+  // 身体躯干
+  ctx.fillStyle = color;
+  ctx.fillRect(-8, 2, 16, 20);
+  // 手臂
+  ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-8, 6); ctx.lineTo(-20, -10); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(8, 6); ctx.lineTo(20, -10); ctx.stroke();
+  ctx.restore();
+}
+
+// ============================================================
+// 开场漫画
+// ============================================================
+function drawIntro() {
+  var w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  var img = IMG.intro[introIndex];
+  if (img && img._loaded) {
+    drawImageCover(img, 0, 0, w, h);
+  } else {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#fff';
+    ctx.font = '18px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('点击开始游戏', w / 2, h / 2);
+  }
+  // 翻页提示
+  if (introIndex < CONFIG.introImageCount - 1) {
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.font = '12px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillText('点击翻页 →', w - 60, h - 20);
+  }
+}
+
+// Canvas点击事件处理
+canvas.addEventListener('click', function(e) {
+  if (G.phase === 'intro') {
+    introIndex++;
+    if (introIndex >= CONFIG.introImageCount) {
+      G.phase = 'char_select';
+      renderCharacterSelect();
+    } else {
+      draw();
+    }
+    return;
+  }
+  if (G.phase === 'city_cover') {
+    showChapterObjective();
+    return;
+  }
+  if (G.phase !== 'char_select') return;
+  var rect = canvas.getBoundingClientRect();
+  var x = e.clientX - rect.left;
+  var w = canvas.width;
+  if (x < w / 2) { charSelectIdx = (charSelectIdx - 1 + CHARACTERS.length) % CHARACTERS.length; }
+  else { charSelectIdx = (charSelectIdx + 1) % CHARACTERS.length; }
+  // 同步更新面板
+  var c = CHARACTERS[charSelectIdx];
+  var initStr = [], capStr = [];
+  for (var k in c.initUpgrades) { if (c.initUpgrades[k] > 0) { var u = UPGRADES.find(function (x2) { return x2.id === k; }); initStr.push(u.icon + '+' + c.initUpgrades[k]); } }
+  for (var k in c.caps) { var u2 = UPGRADES.find(function (x2) { return x2.id === k; }); if (c.caps[k] < u2.maxLevel) capStr.push(u2.icon + '上限' + c.caps[k]); }
+  setPanel('<h3>👤 ' + c.icon + ' ' + c.name + '</h3>'
+    + '<p style="font-size:11px;color:#aaa;">' + c.desc + '</p>'
+    + '<p style="font-size:11px;color:#2ecc71;">优势: ' + (initStr.length ? initStr.join(' ') : '均衡') + '</p>'
+    + '<p style="font-size:11px;color:#e94560;">限制: ' + (capStr.length ? capStr.join(' ') : '无') + '</p>'
+    + '<p style="font-size:10px;color:#888;">⬆ 在画布上点击左右切换角色</p>');
+  setActionBtn('确认选择 →', function(){ selectCharacter(CHARACTERS[charSelectIdx].id); });
+  draw();
+});
+
+// ============================================================
+// 修车店场景
+// ============================================================
+function drawRepairShopScene() {
+  var w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  var hasGarage = IMG.garageBg && IMG.garageBg._loaded;
+
+  if (hasGarage) {
+    drawImageCover(IMG.garageBg, 0, 0, w, h * 0.8);
+    ctx.fillStyle = '#444'; ctx.fillRect(0, h * 0.72, w, h * 0.28);
+    ctx.fillStyle = '#555'; ctx.fillRect(0, h * 0.72, w, 3);
+  } else {
+    // Canvas回退
+    var wall = ctx.createLinearGradient(0, 0, 0, h);
+    wall.addColorStop(0, '#2a2a3a'); wall.addColorStop(1, '#3a3a4a');
+    ctx.fillStyle = wall; ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = 'rgba(0,0,0,0.15)'; ctx.lineWidth = 1;
+    for (var br = 0; br < 8; br++) {
+      var by = br * 50 + (br % 2) * 15;
+      for (var bc = 0; bc < 6; bc++) {
+        ctx.strokeRect(bc * 70 + (br % 2) * 35 - 35, by, 68, 18);
+      }
+    }
+    ctx.fillStyle = '#444'; ctx.fillRect(0, h * 0.72, w, h * 0.28);
+    ctx.fillStyle = '#555'; ctx.fillRect(0, h * 0.72, w, 3);
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    for (var gx = 0; gx < w; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, h * 0.72); ctx.lineTo(gx, h); ctx.stroke(); }
+
+    ctx.fillStyle = '#5a5a5a';
+    ctx.fillRect(w * 0.15, 10, w * 0.7, h * 0.58);
+    for (var si = 0; si < 8; si++) {
+      ctx.fillStyle = si % 2 === 0 ? '#5a5a5a' : '#555';
+      ctx.fillRect(w * 0.15, 10 + si * (h * 0.58 / 8), w * 0.7, h * 0.58 / 8);
+      ctx.strokeStyle = '#444';
+      ctx.strokeRect(w * 0.15, 10 + si * (h * 0.58 / 8), w * 0.7, 1);
+    }
+    ctx.fillStyle = '#e94560';
+    ctx.fillRect(w * 0.25, h * 0.02, w * 0.5, 28);
+    ctx.fillStyle = '#fff';
+    }
+  // 招牌图片
+  var signImg = IMG.shopnameBg;
+  if (signImg && signImg._loaded) {
+    drawImageCover(signImg, w * 0.2, h * 0.01, w * 0.6, 32);
+  }
+  ctx.font = 'bold 14px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('🔧 电瓶车改造行', w / 2, h * 0.02 + 20);
+
+  // 工具墙
+  ctx.fillStyle = '#6b3a2a';
+  ctx.fillRect(8, h * 0.22, w * 0.12, h * 0.5);
+  for (var ti = 0; ti < 3; ti++) {
+    ctx.strokeStyle = '#888';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(12, h * 0.28 + ti * 60); ctx.lineTo(w * 0.12 - 4, h * 0.25 + ti * 60); ctx.stroke();
+  }
+
+  // 展示区：电瓶车（优先加载外部图片，16:9比例，按等级切换）
+  var motorLv = effectiveUpgradeLevel(0);
+  var suspLv = effectiveUpgradeLevel(1);
+  var boxLv = effectiveUpgradeLevel(2);
+  var scooterKey = motorLv >= 2 ? 'scooter_maxed' : motorLv >= 1 ? 'scooter_upgraded' : 'scooter_basic';
+  var scooterImg = IMG[scooterKey];
+  if (scooterImg && scooterImg._loaded) {
+    var sh = h * 0.18, sw2 = sh * 16 / 9;
+    drawImageCover(scooterImg, w / 2 - sw2 / 2, h * 0.52, sw2, sh);
+  } else {
+    var wheelColor = suspLv >= 1 ? '#222' : '#555';
+    drawScooter(w / 2, h * 0.62, { body: '#3498db', wheel: wheelColor, desc: '' }, 1.1);
+  }
+
+  // 维修师傅
+  ctx.fillStyle = '#e67e22';
+  ctx.beginPath(); ctx.arc(w * 0.75, h * 0.55, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#444';
+  ctx.fillRect(w * 0.75 - 6, h * 0.55 + 8, 12, 16);
+  ctx.fillStyle = '#555';
+  ctx.fillRect(w * 0.75 - 5, h * 0.55 + 4, 10, 3);
+  ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif';
+  ctx.fillText('🔧', w * 0.76 + 14, h * 0.55);
+
+  // 升级文字提示
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 13px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('当前改装状态', w / 2, h * 0.82);
+  ctx.fillStyle = '#aaa';
+  ctx.font = '11px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('电机 Lv.' + motorLv + ' | 减震 Lv.' + suspLv + ' | 外卖箱 Lv.' + boxLv, w / 2, h * 0.88);
+  ctx.fillText('在下方选择升级项目 →', w / 2, h * 0.94);
+
+  // 如果满级
+  var maxed = true;
+  for (var i = 0; i < UPGRADES.length; i++) { if (G.upgrades[UPGRADES[i].id] < (G.maxUpgrades ? G.maxUpgrades[UPGRADES[i].id] : UPGRADES[i].maxLevel)) { maxed = false; break; } }
+  if (maxed) {
+    ctx.fillStyle = '#ffd700';
+    ctx.font = 'bold 14px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillText('🏆 全部改装已满级！', w / 2, h * 0.82);
+  }
+}
+
+// ============================================================
+// 骑行系统（距离制 + 路口事件）
+// ============================================================
+function startRiding(totalDist, onArrive, fromNodeId, toNodeId) {
+  G.riding = true;
+  G.rideTotal = totalDist;
+  G.rideDist = totalDist;
+  G.rideSpeed = CONFIG.rideBasePixelsPerSec;
+  G.rideRoute = 'main_road';
+  G.rideOnArrive = onArrive;
+  G.speedStreak = 0;
+  G._rideFromId = fromNodeId || null;
+  G._rideToId = toNodeId || null;
+  shakeX = 0; shakeY = 0; shakeDur = 0;
+
+  var nInter = CITIES[G.cityLevel].interCount;
+  G.rideIntersections = [];
+  if (nInter >= 1) {
+    for (var i = 0; i < nInter; i++) {
+      var pos = Math.round(totalDist * (0.85 - i * (0.7 / Math.max(1, nInter - 1))));
+      G.rideIntersections.push(Math.max(5, pos));
+    }
+  }
+  G.rideNextInter = 0;
+  loopRide();
+}
+
+function loopRide() {
+  if (!G.riding && !G.choosingRoute) return;
+
+  if (shakeDur > 0) {
+    shakeX = (Math.random() - 0.5) * shakeDur;
+    shakeY = (Math.random() - 0.5) * shakeDur;
+    shakeDur *= 0.85;
+    if (shakeDur < 0.3) { shakeX = 0; shakeY = 0; shakeDur = 0; }
+  }
+
+  SCENE.scrollY += G.rideSpeed;
+  if (SCENE.scrollY > 10000) SCENE.scrollY -= 10000;
+
+  for (var i = 0; i < SCENE.blds.length; i++) {
+    SCENE.blds[i].y += G.rideSpeed * 0.8;
+    if (SCENE.blds[i].y > canvas.height + SCENE.blds[i].h) {
+      SCENE.blds[i].y -= canvas.height + SCENE.blds[i].h * 2;
+      SCENE.blds[i].side = Math.random() > 0.5 ? 'left' : 'right';
+    }
+  }
+
+  if (Math.random() < CONFIG.pedSpawnChance) spawnPed();
+
+  if (!G.choosingRoute) {
+    G.rideDist -= G.rideSpeed * 0.15;
+    if (G.rideDist < 0) G.rideDist = 0;
+  }
+
+  if (G.rideNextInter < G.rideIntersections.length && G.rideDist <= G.rideIntersections[G.rideNextInter] && !G.choosingRoute) {
+    G.rideNextInter++;
+    G.choosingRoute = true;
+    showIntersectionChoice();
+  }
+
+  if (G.rideDist <= 0) {
+    G.riding = false;
+    if (G.rideOnArrive) { var cb = G.rideOnArrive; G.rideOnArrive = null; cb(); }
+    return;
+  }
+
+  draw();
+  G.rideAnimId = requestAnimationFrame(loopRide);
+}
+
+function pauseRiding() {
+  G.riding = false;
+  if (G.rideAnimId) { cancelAnimationFrame(G.rideAnimId); G.rideAnimId = null; }
+}
+
+function showIntersectionChoice() {
+  // 不改变phase，不暂停骑行，road view 继续滚动
+
+  var rtMain = effRouteTime('main_road'), rtAlley = effRouteTime('alley'), rtRed = effRouteTime('red_light');
+  var html = '<h3>📍 前方路口 — 选择方向</h3><div class="route-choice">';
+  html += '<div class="route-btn route-safe" id="rc-main"><div class="label">🛣️ 大路</div><div class="desc">安全 · ~' + rtMain.min + '-' + rtMain.max + 's</div></div>';
+  html += '<div class="route-btn route-risky" id="rc-alley"><div class="label">🏘️ 小巷</div><div class="desc">洒餐' + Math.round(effAlleyDamage() * 100) + '% · ~' + rtAlley.min + '-' + rtAlley.max + 's</div></div>';
+  html += '<div class="route-btn route-danger" id="rc-redlight"><div class="label">🚦 闯红灯</div><div class="desc">拍' + Math.round(CONFIG.routeRisk.redlight_caught * 100) + '%/事故' + Math.round(CONFIG.routeRisk.redlight_accident * 100) + '% · ~' + rtRed.min + '-' + rtRed.max + 's</div></div>';
+  html += '</div>';
+  setPanel(html);
+  disableActionBtn('👆 点击画面路径或下方按钮');
+
+  document.getElementById('rc-main').onclick = function () { pickRoute('main_road'); };
+  document.getElementById('rc-alley').onclick = function () { pickRoute('alley'); };
+  document.getElementById('rc-redlight').onclick = function () { pickRoute('red_light'); };
+}
+
+function pickRoute(routeType) {
+  var rt, eventMsg = null;
+  // 电机升级同时影响视觉速度和计时消耗
+  var motorBonus = 1 + UPGRADES[0].apply(effectiveUpgradeLevel(0));
+
+  if (routeType === 'main_road') {
+    rt = effRouteTime('main_road');
+    G.rideSpeed = CONFIG.rideBasePixelsPerSec * motorBonus;
+    G.speedStreak = 0;
+  } else if (routeType === 'alley') {
+    rt = effRouteTime('alley');
+    G.rideSpeed = CONFIG.rideBasePixelsPerSec * 1.6 * motorBonus;
+    G.speedStreak++;
+    if (Math.random() < effAlleyDamage()) { damageAllActiveOrders(); shakeDur = 4; eventMsg = '小巷颠簸，餐品洒漏！'; }
+  } else {
+    rt = effRouteTime('red_light');
+    G.rideSpeed = CONFIG.rideBasePixelsPerSec * 2.5 * motorBonus;
+    G.speedStreak++;
+    if (Math.random() < CONFIG.routeRisk.redlight_accident) { damageAllActiveOrders(); shakeDur = 8; G.rideDist = Math.max(0, G.rideDist - 15); eventMsg = '🚨 闯红灯事故！餐品受损 + 额外耗时'; }
+    else if (Math.random() < CONFIG.routeRisk.redlight_caught) { G.currentOrders.forEach(function (o) { if (!o.delivered) G.fines[o.id] = (G.fines[o.id] || 0) + CONFIG.fineRedLight; }); eventMsg = '📸 闯红灯被抓拍！罚款 ' + CONFIG.fineRedLight + '元'; }
+  }
+
+  if (G.speedStreak >= CONFIG.speedThreshold && Math.random() < CONFIG.speedAccidentChance) {
+    damageAllActiveOrders(); shakeDur = 6; G.rideDist = Math.max(0, G.rideDist - 10);
+    eventMsg = (eventMsg || '') + ' ⚡ 连续快速行驶，超速失控！';
+  }
+
+  var timeCost = rt.min + Math.random() * (rt.max - rt.min);
+  G.currentOrders.forEach(function (o) { if (!o.delivered && o.timerStarted) o.remainingTime -= timeCost; });
+
+  G.choosingRoute = false;
+  G.rideRoute = routeType;
+  setPanel('<p>行驶中...</p>');
+  disableActionBtn('行驶中...');
+
+  if (eventMsg) { showEvent('⚠️ 事件', eventMsg); }
+}
+
+function damageAllActiveOrders() {
+  G.currentOrders.forEach(function (o) { if (!o.delivered) G.foodIntegrity[o.id] = Math.max(0, G.foodIntegrity[o.id] - 1); });
+}
+
+// ============================================================
+// UI
+// ============================================================
+function setActionBtn(text, handler) {
+  var btn = document.getElementById('btn-action');
+  btn.textContent = text; btn.onclick = handler; btn.disabled = false;
+  btn.className = 'btn btn-primary';
+}
+function disableActionBtn(msg) {
+  var btn = document.getElementById('btn-action');
+  btn.textContent = msg; btn.disabled = true; btn.className = 'btn btn-primary';
+}
+function updateStatus() {
+  document.getElementById('st-money').textContent = G.money + '元';
+  document.getElementById('st-box').textContent = G.boxUsed + '/' + effBoxCapacity();
+  document.getElementById('st-batch').textContent = cityName() + ' ' + G.batchNum + '批';
+}
+function setPanel(html) { document.getElementById('panel-content').innerHTML = html; }
+function showEvent(title, msg, onClose) {
+  document.getElementById('overlay').style.display = 'flex';
+  var popup = document.getElementById('event-popup');
+  popup.innerHTML = '<h3>' + title + '</h3><p>' + msg + '</p><button class="btn btn-primary btn-sm" id="event-ok">确定</button>';
+  popup.style.display = 'block';
+  document.getElementById('event-ok').onclick = function () {
+    popup.style.display = 'none';
+    document.getElementById('overlay').style.display = 'none';
+    if (onClose) onClose();
+  };
+}
+
+// ============================================================
+// 订单系统
+// ============================================================
+function generateOrderPool() {
+  var pool = [], effPay = effBasePay();
+  for (var i = 0; i < effOrdersPerBatch(); i++) {
+    var r = Math.random() * 100, type;
+    if (r < CONFIG.orderWeights.normal) type = 'normal';
+    else if (r < CONFIG.orderWeights.normal + CONFIG.orderWeights.urgent) type = 'urgent';
+    else type = 'group';
+    var restaurant = RESTAURANTS[Math.floor(Math.random() * 4)];
+    var customer = CUSTOMERS[Math.floor(Math.random() * 5)];
+    var basePay = effPay.min + Math.random() * (effPay.max - effPay.min);
+    var pay = Math.round(basePay * CONFIG.orderMultiplier[type]);
+    pool.push({
+      id: 'O' + (i + 1) + '-' + Date.now(), type: type, pay: pay,
+      timeLimit: effOrderTimeLimit(type), slots: CONFIG.orderSlots[type],
+      restaurantId: restaurant.id, restaurantName: restaurant.name,
+      customerId: customer.id, customerName: customer.name,
+      customerAddrType: customer.addrType,
+      restaurant: restaurant, customer: customer, picked: false,
+    });
+  }
+  return pool;
+}
+
+function startBatch() {
+  G.phase = 'ordering'; G.batchNum++; G.riding = false;
+  startIdleLoop();
+  G.currentOrders = []; G.boxUsed = 0; G.riding = false;
+  G.orderPool = generateOrderPool();
+  G.pendingRestaurants = []; G.pendingCustomers = [];
+  G.foodIntegrity = {}; G.fines = {}; G.speedStreak = 0;
+  updateStatus(); draw(); renderOrderPanel();
+}
+
+function renderOrderPanel() {
+  var slotsLeft = effBoxCapacity() - G.boxUsed;
+  var html = '<h3>📋 可选订单（剩余 ' + slotsLeft + ' 格）</h3>';
+  G.orderPool.forEach(function (o) {
+    var typeTag = o.type === 'normal' ? '<span class="tag tag-normal">普通</span>' : o.type === 'urgent' ? '<span class="tag tag-urgent">加急</span>' : '<span class="tag tag-group">团餐</span>';
+    var speedTag = o.restaurant.speed === 'fast' ? '<span class="tag tag-fast">出餐快</span>' : '<span class="tag tag-slow">出餐慢</span>';
+    var locTag = o.restaurant.location === 'street' ? '<span class="tag tag-street">路边</span>' : '<span class="tag tag-mall">商场内</span>';
+    var appTag = o.restaurant.approach === 'ride' ? '<span class="tag tag-ride">骑车到</span>' : '<span class="tag tag-walk">需步行</span>';
+    var cls = o.picked ? 'selected' : (o.slots > slotsLeft ? 'disabled' : '');
+    html += '<div class="order-card ' + cls + '" id="card-' + o.id + '">'
+      + '<div class="title">' + typeTag + ' ' + o.restaurantName + ' → ' + o.customerName + '</div>'
+      + '<div class="info">💰 ' + o.pay + '元 | ⏱ ' + o.timeLimit + '秒 | 📦 ' + o.slots + '格<br>'
+      + speedTag + ' ' + locTag + ' ' + appTag + '</div></div>';
+  });
+  html += '<div style="margin-top:6px;"><p style="font-size:11px;color:#aaa;">已选: ' + G.currentOrders.length + '单 | 占格: ' + G.boxUsed + '/' + effBoxCapacity() + '</p></div>';
+  setPanel(html);
+  G.orderPool.forEach(function (o) {
+    var card = document.getElementById('card-' + o.id);
+    if (card) card.onclick = function () { toggleOrder(o.id); };
+  });
+  if (G.currentOrders.length > 0) { setActionBtn('出发取餐 →', startPickup); }
+  else { setActionBtn('请选择订单', function () {}); document.getElementById('btn-action').disabled = true; }
+}
+
+function toggleOrder(orderId) {
+  var o = G.orderPool.find(function (x) { return x.id === orderId; });
+  if (!o) return;
+  if (o.picked) { o.picked = false; G.currentOrders = G.currentOrders.filter(function (x) { return x.id !== o.id; }); G.boxUsed -= o.slots; }
+  else { if (G.boxUsed + o.slots > effBoxCapacity()) return; o.picked = true; G.currentOrders.push(o); G.boxUsed += o.slots; }
+  renderOrderPanel();
+}
+
+// ============================================================
+// 取餐 & 配送
+// ============================================================
+function startPickup() {
+  G.phase = 'pickup_phase';
+  var restaurantIds = [];
+  G.currentOrders.forEach(function (o) { if (restaurantIds.indexOf(o.restaurantId) === -1) restaurantIds.push(o.restaurantId); });
+  G.pendingRestaurants = restaurantIds.slice();
+  G.pendingCustomers = G.currentOrders.map(function (o) { return o.customerId; });
+  G.currentOrders.forEach(function (o) { G.foodIntegrity[o.id] = 5; G.fines[o.id] = 0; });
+  goToNextRestaurant();
+}
+
+function goToNextRestaurant() {
+  if (G.pendingRestaurants.length === 0) { startDelivery(); return; }
+  var restId = G.pendingRestaurants.shift();
+  var restNode = RESTAURANTS.find(function (n) { return n.id === restId; });
+  updateStatus();
+  setPanel('<h3>🏪 前往取餐</h3><p>商家: <b>' + restNode.name + '</b></p>'
+    + '<p style="font-size:11px;color:#aaa;">' + (restNode.speed === 'fast' ? '出餐快' : '出餐慢') + ' | '
+    + (restNode.location === 'street' ? '路边' : '商场内') + ' | ' + (restNode.approach === 'ride' ? '骑车直达' : '需步行') + '</p>');
+  G.phase = 'pickup_phase';
+  disableActionBtn('骑行中...');
+  var dist = 80 + G.cityLevel * 40;
+  startRiding(dist, function () { arriveAtRestaurant(restId); }, G._rideToId || 'C5', restId);
+}
+
+function arriveAtRestaurant(restId) {
+  G.riding = false; G._currentRestaurant = RESTAURANTS.find(function (n) { return n.id === restId; });
+  G.phase = 'waiting_pickup'; draw();
+  var restNode = G._currentRestaurant;
+  var pe = effPickupExtra();
+  var waitTime = 0, waitReasons = [];
+  if (restNode.speed === 'slow') { var t = pe.slowWait.min + Math.random() * (pe.slowWait.max - pe.slowWait.min); waitTime += Math.round(t); waitReasons.push('商家出餐慢，等待中...'); }
+  if (restNode.location === 'mall') { var t = pe.mallWalk.min + Math.random() * (pe.mallWalk.max - pe.mallWalk.min); waitTime += Math.round(t); waitReasons.push('商场内步行取餐...'); }
+  if (restNode.approach === 'walk') { waitTime += pe.walkExtra; waitReasons.push('停车后步行一段...'); }
+  if (waitTime === 0) { waitTime = 2; waitReasons.push('即停即取！'); }
+
+  var isSlow = restNode.speed === 'slow';
+
+  if (isSlow && waitTime >= 5) {
+    // 出餐慢的店：提供"玩手机"选项
+    setPanel('<h3>🏪 ' + restNode.name + '</h3>'
+      + waitReasons.map(function (r) { return '<p>⏳ ' + r + '</p>'; }).join('')
+      + '<p style="color:#f0a500;">预计等餐: ' + waitTime + '秒</p>'
+      + '<div class="route-choice">'
+      + '<div class="route-btn route-safe" onclick="startNormalWait(\'' + restId + '\',' + waitTime + ')"><div class="label">⏳ 耐心等待</div><div class="desc">' + waitTime + '秒后取餐</div></div>'
+      + '<div class="route-btn route-risky" onclick="startPlayPhone(\'' + restId + '\',' + waitTime + ')"><div class="label">📱 玩手机</div><div class="desc">' + CONFIG.phoneTime.min + '-' + CONFIG.phoneTime.max + '秒 | +' + CONFIG.phoneCoinReward + '元 | 可能忘记</div></div>'
+      + '</div>');
+    disableActionBtn('选择等待方式');
+    setActionBtn('⏳ 耐心等待', function(){ startNormalWait(restId, waitTime); });
+  } else {
+    // 快餐厅：直接等
+    setPanel('<h3>🏪 取餐中 - ' + restNode.name + '</h3>'
+      + waitReasons.map(function (r) { return '<p>⏳ ' + r + '</p>'; }).join('')
+      + '<p style="color:#f0a500;">预计耗时: ' + waitTime + '秒</p>'
+      + '<div class="progress-bar"><div class="progress-fill progress-yellow" id="pickup-progress" style="width:0%"></div></div>'
+      + '<p style="font-size:11px;color:#aaa;" id="pickup-timing"></p>');
+    disableActionBtn('取餐中...');
+    startWaitTimer(restId, waitTime);
+  }
+}
+
+function startNormalWait(restId, waitTime) {
+  setPanel('<p>⏳ 耐心等待取餐...</p><div class="progress-bar"><div class="progress-fill progress-yellow" id="pickup-progress" style="width:0%"></div></div><p style="font-size:11px;color:#aaa;" id="pickup-timing"></p>');
+  disableActionBtn('等待中...');
+  startWaitTimer(restId, waitTime);
+}
+
+function startPlayPhone(restId, normalWait) {
+  var phoneTime = CONFIG.phoneTime.min + Math.floor(Math.random() * (CONFIG.phoneTime.max - CONFIG.phoneTime.min + 1));
+  G.phase = 'waiting_pickup';
+  draw();
+  setPanel('<div style="text-align:center;padding:20px;background:#000;border-radius:8px;">'
+    + '<p style="color:#888;font-size:16px;margin:16px 0;">📱</p>'
+    + '<p style="color:#666;font-size:14px;">广告位招租</p>'
+    + '<p style="color:#444;font-size:11px;margin:8px 0;">AD Slot Available</p>'
+    + '<p style="color:#2ecc71;font-size:11px;">📱 看视频 +' + CONFIG.phoneCoinReward + '元</p>'
+    + '<p style="color:#f0a500;font-size:11px;">玩手机中... ' + phoneTime + '秒</p>'
+    + '<div class="progress-bar"><div class="progress-fill progress-yellow" id="pickup-progress" style="width:0%"></div></div>'
+    + '</div>');
+  disableActionBtn('📱 玩手机中...');
+  var phoneElapsed = 0;
+  var interval = setInterval(function () {
+    phoneElapsed++;
+    var pct = Math.min(100, (phoneElapsed / phoneTime) * 100);
+    var bar = document.getElementById('pickup-progress'); if (bar) bar.style.width = pct + '%';
+    if (phoneElapsed >= phoneTime) {
+      clearInterval(interval);
+      G.money += CONFIG.phoneCoinReward;
+      updateStatus();
+      var eventMsg = '看视频广告 +' + CONFIG.phoneCoinReward + '元';
+      if (Math.random() < CONFIG.phoneForgetChance) {
+        var extraDelay = 8 + Math.floor(Math.random() * 12);
+        G.currentOrders.filter(function(o){ return o.restaurantId === restId && !o.pickupDone; }).forEach(function(o){
+          o.remainingTime = (o.remainingTime || o.timeLimit) - extraDelay;
+        });
+        eventMsg += ' 😱 玩手机太入迷，忘记取餐！延误 ' + extraDelay + ' 秒';
+      }
+      finishPickup(restId, eventMsg);
+    }
+  }, 1000);
+}
+
+function startWaitTimer(restId, waitTime) {
+  var elapsed = 0;
+  var interval = setInterval(function () {
+    elapsed++;
+    var pct = Math.min(100, (elapsed / waitTime) * 100);
+    var bar = document.getElementById('pickup-progress'); if (bar) bar.style.width = pct + '%';
+    var timing = document.getElementById('pickup-timing'); if (timing) timing.textContent = elapsed + ' / ' + waitTime + ' 秒';
+    if (elapsed >= waitTime) {
+      clearInterval(interval);
+      finishPickup(restId, null);
+    }
+  }, 1000);
+}
+
+function finishPickup(restId, eventMsg) {
+  var ordersHere = G.currentOrders.filter(function (o) { return o.restaurantId === restId; });
+  ordersHere.forEach(function (o) { o.pickupDone = true; if (!o.timerStarted) { o.timerStarted = true; o.remainingTime = o.timeLimit; } });
+  var hasPhone = G.upgrades.phone >= 1;
+  var hasMorePickups = G.pendingRestaurants.length > 0;
+  var hasReadyOrders = G.currentOrders.some(function(o){ return o.pickupDone && !o.delivered; });
+
+  function next() {
+    if (hasPhone && hasMorePickups && hasReadyOrders) { showPickupDeliveryChoice(); }
+    else { goToNextRestaurant(); }
+  }
+
+  if (eventMsg) { showEvent('📱 玩手机', eventMsg, next); }
+  else { next(); }
+}
+
+function showPickupDeliveryChoice() {
+  G.phase = 'delivery_phase'; G.riding = false;
+  draw();
+  var readyCount = G.currentOrders.filter(function(o){ return o.pickupDone && !o.delivered; }).length;
+  var moreCount = G.pendingRestaurants.length;
+  var html = '<h3>📱 导航建议</h3>'
+    + '<p style="font-size:11px;color:#aaa;">手机导航提示：已取 ' + readyCount + ' 单可先送，还有 ' + moreCount + ' 家店未取</p>'
+    + '<div class="route-choice">'
+    + '<div class="route-btn route-safe" onclick="deliverPickedFirst()"><div class="label">📦 先送已取</div><div class="desc">送完再回来取剩下的</div></div>'
+    + '<div class="route-btn route-risky" onclick="continuePickup()"><div class="label">🏪 继续取餐</div><div class="desc">全部取完再统一配送</div></div>'
+    + '</div>';
+  setPanel(html);
+  setActionBtn('先送已取 →', deliverPickedFirst);
+}
+
+function deliverPickedFirst() {
+  G._savedRestaurants = G.pendingRestaurants.slice();
+  G.pendingRestaurants = [];
+  startDelivery();
+}
+
+function continuePickup() {
+  goToNextRestaurant();
+}
+
+function startDelivery() {
+  G.phase = 'delivery_phase';
+  G.pendingCustomers = G.currentOrders.filter(function(o){ return o.pickupDone && !o.delivered; }).map(function(o){ return o.customerId; });
+  goToNextCustomer();
+}
+
+function goToNextCustomer() {
+  if (G.pendingCustomers.length === 0) {
+    // 手机导航模式：还有未取的餐厅，回去取
+    if (G._savedRestaurants && G._savedRestaurants.length > 0) {
+      G.pendingRestaurants = G._savedRestaurants.slice();
+      G._savedRestaurants = [];
+      G.phase = 'pickup_phase';
+      goToNextRestaurant();
+      return;
+    }
+    doSettlement(); return;
+  }
+  var pendingOrders = G.currentOrders.filter(function (o) { return !o.delivered && G.pendingCustomers.indexOf(o.customerId) !== -1; });
+  if (pendingOrders.length === 0) {
+    if (G._savedRestaurants && G._savedRestaurants.length > 0) {
+      G.pendingRestaurants = G._savedRestaurants.slice();
+      G._savedRestaurants = [];
+      G.phase = 'pickup_phase';
+      goToNextRestaurant();
+      return;
+    }
+    doSettlement(); return;
+  }
+  if (pendingOrders.length === 1) { deliverToCustomer(pendingOrders[0]); return; }
+  setPanel('<h3>📦 选择下一单配送</h3>'
+    + pendingOrders.map(function (o) {
+      var stars = ''; for (var s = 0; s < 5; s++) stars += s < G.foodIntegrity[o.id] ? '★' : '☆';
+      return '<div class="order-card" onclick="deliverToCustomerById(\'' + o.id + '\')" style="cursor:pointer;">'
+        + '<div class="title">' + (o.type === 'urgent' ? '🔴' : o.type === 'group' ? '🟡' : '🔵') + ' ' + o.restaurantName + ' → ' + o.customerName + '</div>'
+        + '<div class="info">💰 ' + o.pay + '元 | ⏱ 剩余 ' + Math.round(o.remainingTime || o.timeLimit) + '秒 | ' + stars + '</div></div>';
+    }).join(''));
+  disableActionBtn('选择配送目标');
+}
+
+function deliverToCustomerById(orderId) {
+  var order = G.currentOrders.find(function (o) { return o.id === orderId; });
+  if (order) deliverToCustomer(order);
+}
+
+function deliverToCustomer(order) {
+  G.deliveringOrderId = order.id;
+  G.pendingCustomers = G.pendingCustomers.filter(function (c) { return c !== order.customerId; });
+  var custNode = CUSTOMERS.find(function (n) { return n.id === order.customerId; });
+  setPanel('<h3>🛵 配送中</h3><p>' + order.restaurantName + ' → <b>' + custNode.name + '</b></p>'
+    + '<p style="font-size:11px;">' + (order.type === 'urgent' ? '加急' : order.type === 'group' ? '团餐' : '普通')
+    + ' | 限时: ' + Math.round(order.remainingTime || order.timeLimit) + '秒</p>');
+  disableActionBtn('骑行中...');
+  var dist = 100 + G.cityLevel * 50 + Math.random() * 40;
+  startRiding(dist, function () { arriveAtCustomer(order); }, order.restaurantId, order.customerId);
+}
+
+function arriveAtCustomer(order) {
+  G.riding = false; draw(); startIdleLoop();
+  var custNode = CUSTOMERS.find(function (n) { return n.id === order.customerId; });
+  var addrType = custNode.addrType;
+  var options = [];
+  options.push({ id: 'locker', label: '📦 放外卖柜', time: CONFIG.deliveryTime.locker, risk: '丢失/拿错 ' + Math.round(CONFIG.deliveryRisk.locker_lost * 100) + '%' });
+  if (addrType === 'old_community') { options.push({ id: 'stairs', label: '🚶 爬楼梯', time: effStairsTime(), risk: '洒餐 ' + Math.round(CONFIG.deliveryRisk.stairs_damage * 100) + '%' }); }
+  else if (addrType === 'elevator' || addrType === 'office') { options.push({ id: 'elevator', label: '🛗 坐电梯', time: '快' + CONFIG.deliveryTime.elevator_fast + 's/慢' + CONFIG.deliveryTime.elevator_slow + 's (50%)', risk: '无风险' }); }
+  var stars = ''; for (var s = 0; s < 5; s++) stars += s < G.foodIntegrity[order.id] ? '★' : '☆';
+  setPanel('<h3>📍 到达 - ' + custNode.name + '</h3>'
+    + '<p>' + order.restaurantName + ' → ' + order.customerName + '</p>'
+    + '<p>剩余: <b style="color:' + (order.remainingTime > 30 ? '#2ecc71' : '#e94560') + '">' + Math.round(order.remainingTime || 0) + '秒</b> | ' + stars + '</p>'
+    + '<p style="margin-top:6px;color:#f0a500;">选择交付方式:</p>'
+    + options.map(function (opt) {
+      return '<div class="route-btn route-safe" onclick="doDelivery(\'' + order.id + '\',\'' + opt.id + '\')"><div class="label">' + opt.label + '</div><div class="desc">耗时: ' + (typeof opt.time === 'number' ? opt.time + '秒' : opt.time) + ' | ' + opt.risk + '</div></div>';
+    }).join(''));
+  disableActionBtn('选择交付方式');
+}
+
+function doDelivery(orderId, method) {
+  var order = G.currentOrders.find(function (o) { return o.id === orderId; });
+  if (!order) return;
+  var timeCost = 0, eventMsg = null;
+  if (method === 'stairs') { timeCost = effStairsTime(); if (Math.random() < CONFIG.deliveryRisk.stairs_damage) { G.foodIntegrity[order.id] = Math.max(0, G.foodIntegrity[order.id] - 1); eventMsg = '爬楼梯颠簸，餐品受损！完好度 -1'; } }
+  else if (method === 'elevator') { timeCost = Math.random() < CONFIG.elevatorFastChance ? CONFIG.deliveryTime.elevator_fast : CONFIG.deliveryTime.elevator_slow; }
+  else if (method === 'locker') { timeCost = CONFIG.deliveryTime.locker; if (Math.random() < CONFIG.deliveryRisk.locker_lost) { G.fines[order.id] = (G.fines[order.id] || 0) + CONFIG.fineComplaint; eventMsg = '外卖被拿错！顾客投诉，罚款 ' + CONFIG.fineComplaint + '元'; } }
+  order.remainingTime = (order.remainingTime || order.timeLimit) - timeCost;
+  if (eventMsg) { showEvent('📢 配送事件', eventMsg, function () { completeDelivery(order); }); }
+  else { completeDelivery(order); }
+}
+
+function completeDelivery(order) {
+  order.delivered = true; G.deliveringOrderId = null; draw();
+  goToNextCustomer();
+}
+
+// ============================================================
+// 结算
+// ============================================================
+function doSettlement() {
+  G.phase = 'settlement'; G.riding = false; draw(); startIdleLoop();
+  var results = [], totalIncome = 0;
+  G.currentOrders.forEach(function (o) {
+    var basePay = o.pay;
+    var early = (o.remainingTime || 0) > 0;
+    var late = (o.remainingTime || 0) < 0;
+    var lateSeconds = Math.abs(Math.min(0, o.remainingTime || 0));
+    var timeMod = 1.0, timeNote = '';
+    if (early) { timeMod = CONFIG.onTimeBonus; timeNote = '准时送达 +20%'; }
+    else if (late) { var penalty = Math.min(CONFIG.maxLatePenalty, Math.ceil(lateSeconds / 10) * CONFIG.latePenaltyPer10s); timeMod = 1 - penalty; timeNote = '超时 ' + lateSeconds + '秒 扣 ' + Math.round(penalty * 100) + '%'; }
+    var integrity = G.foodIntegrity[o.id] || 5;
+    var damageMod = 1 - CONFIG.damagePenalty[integrity];
+    var damageNote = integrity === 5 ? '' : '餐损 -' + Math.round(CONFIG.damagePenalty[integrity] * 100) + '%';
+    var fines = G.fines[o.id] || 0;
+    var tipChance = early ? CONFIG.tipChanceEarly : CONFIG.tipChanceNormal;
+    var tip = 0;
+    if (Math.random() < tipChance) tip = Math.round(CONFIG.tipAmount.min + Math.random() * (CONFIG.tipAmount.max - CONFIG.tipAmount.min));
+    var income = Math.round(basePay * timeMod * damageMod) - fines + tip;
+    if (income < 0) income = 0;
+    totalIncome += income;
+    results.push({ order: o, income: income, basePay: basePay, timeMod: timeMod, timeNote: timeNote, damageMod: damageMod, damageNote: damageNote, fines: fines, tip: tip, early: early, integrity: integrity });
+  });
+  G.settlementResults = results; G.money += totalIncome;
+  var avgIntegrity = results.reduce(function (s, r) { return s + r.integrity; }, 0) / results.length;
+  var onTimeRate = results.filter(function (r) { return r.early; }).length / results.length;
+  var grade;
+  if (onTimeRate >= 0.9 && avgIntegrity >= 4.5) grade = ['S', '🌟', '完美配送！'];
+  else if (onTimeRate >= 0.7 && avgIntegrity >= 3.5) grade = ['A', '👍', '表现不错！'];
+  else if (onTimeRate >= 0.5 && avgIntegrity >= 2.5) grade = ['B', '😐', '勉强过关'];
+  else if (onTimeRate >= 0.3 && avgIntegrity >= 1.5) grade = ['C', '😞', '需要改进'];
+  else grade = ['D', '💀', '太糟糕了'];
+  updateStatus(); renderSettlement(results, totalIncome, grade);
+  if (G.batchNum >= CONFIG.batchesPerSession) { setActionBtn('查看总结', showSessionSummary); }
+  else { setActionBtn('升级改造 →', renderUpgradeShop); }
+}
+
+function renderSettlement(results, totalIncome, grade) {
+  var gradeColor = grade[0] === 'S' ? '#ffd700' : grade[0] === 'A' ? '#2ecc71' : grade[0] === 'B' ? '#f0a500' : grade[0] === 'C' ? '#e74c3c' : '#e94560';
+  var html = '<h3>📊 结算</h3><div style="text-align:center;font-size:32px;margin:4px 0;"><span style="color:' + gradeColor + ';">' + grade[1] + ' ' + grade[0] + '</span></div>'
+    + '<p style="text-align:center;color:#aaa;font-size:11px;">' + grade[2] + '</p>'
+    + '<table id="settlement-table"><tr><td colspan="4" style="color:#f0a500;font-size:12px;">📋 本批明细</td></tr>';
+  results.forEach(function (r) {
+    var o = r.order, stars = ''; for (var s = 0; s < 5; s++) stars += s < r.integrity ? '★' : '☆';
+    html += '<tr><td>' + (o.type === 'urgent' ? '加急' : o.type === 'group' ? '团餐' : '普通') + '</td><td>' + o.restaurantName + '→' + o.customerName + '</td><td>' + stars + '</td><td class="' + (r.income >= r.basePay ? 'good' : 'bad') + '">' + r.income + '元</td></tr>';
+    if (r.timeNote) html += '<tr><td></td><td colspan="2" style="font-size:10px;color:#aaa;">' + r.timeNote + '</td></tr>';
+    if (r.damageNote) html += '<tr><td></td><td colspan="2" style="font-size:10px;color:#aaa;">' + r.damageNote + '</td></tr>';
+    if (r.fines > 0) html += '<tr><td></td><td colspan="2" style="font-size:10px;color:#e94560;">罚款 -' + r.fines + '元</td></tr>';
+    if (r.tip > 0) html += '<tr><td></td><td colspan="2" style="font-size:10px;color:#2ecc71;">打赏 +' + r.tip + '元</td></tr>';
+  });
+  html += '<tr style="font-size:14px;border-top:2px solid #e94560;"><td colspan="3">💰 本批收入</td><td style="color:#ffd700;">' + totalIncome + '元</td></tr></table>'
+    + '<p style="font-size:11px;color:#aaa;margin-top:4px;">累计: ' + G.money + '元 | 批次: ' + G.batchNum + '/' + CONFIG.batchesPerSession + '</p>';
+  setPanel(html);
+}
+
+// ============================================================
+// 升级商店
+// ============================================================
+function renderUpgradeShop() {
+  G.phase = 'upgrade'; G.riding = false; draw();
+  var html = '<h3>🔧 升级改造</h3><p style="font-size:11px;color:#aaa;">余额: <b style="color:#ffd700;">' + (G.money||0) + '元</b></p>';
+  UPGRADES.forEach(function (u) {
+    var lv = G.upgrades[u.id] || 0;
+    var cap = (G.maxUpgrades && G.maxUpgrades[u.id]) ? G.maxUpgrades[u.id] : u.maxLevel;
+    var maxed = lv >= cap;
+    var costIdx = Math.min(lv, u.costs.length - 1);
+    var cost = maxed ? 0 : u.costs[costIdx];
+    var canBuy = !maxed && (G.money||0) >= cost && lv < u.costs.length;
+    html += '<div class="order-card" style="cursor:' + (canBuy ? 'pointer' : 'default') + ';opacity:' + (maxed ? '.5' : '1') + ';">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;">'
+      + '<div><b>' + u.icon + ' ' + u.name + '</b> <span style="font-size:10px;color:#888;">Lv.' + lv + '/' + cap + '</span></div>'
+      + '<div style="text-align:right;">'
+      + (maxed ? '<span style="color:#2ecc71;font-size:12px;">已满级</span>'
+        : '<button class="btn btn-sm ' + (canBuy ? 'btn-primary' : 'btn-secondary') + '" style="font-size:11px;padding:4px 10px;" ' + (canBuy ? 'onclick="buyUpgrade(\'' + u.id + '\')"' : 'disabled') + '>' + cost + '元 升级</button>')
+      + '</div></div>'
+      + '<div class="info">' + u.desc + '</div>'
+      + '<div class="info" style="color:#f0a500;">当前: ' + u.effects[Math.max(0, lv - 1)] + ' | 下一级: ' + (maxed ? '-' : u.effects[lv]) + '</div></div>';
+  });
+  html += '<div style="margin-top:8px;"><button class="btn btn-primary" onclick="startBatch()" style="margin-bottom:4px;">跳过升级，开始下一批 →</button></div>';
+  setPanel(html);
+  setActionBtn('开始下一批 →', startBatch);
+}
+
+function buyUpgrade(id) {
+  var u = UPGRADES.find(function (x) { return x.id === id; });
+  if (!u) return;
+  var lv = G.upgrades[id] || 0;
+  var cap = (G.maxUpgrades && G.maxUpgrades[id]) ? G.maxUpgrades[id] : u.maxLevel;
+  if (lv >= cap || lv >= u.costs.length) return;
+  var cost = u.costs[lv]; if ((G.money||0) < cost) return;
+  G.money -= cost; G.upgrades[id]++; updateStatus(); renderUpgradeShop();
+}
+
+// ============================================================
+// 角色选择 & 城市进阶
+// ============================================================
+function renderCharacterSelect() {
+  G.phase = 'char_select'; G.character = null; G.riding = false;
+  charSelectIdx = 0;
+  draw();
+  var c = CHARACTERS[0];
+  var initStr = [], capStr = [];
+  for (var k in c.initUpgrades) { if (c.initUpgrades[k] > 0) { var u = UPGRADES.find(function (x) { return x.id === k; }); initStr.push(u.icon + '+' + c.initUpgrades[k]); } }
+  for (var k in c.caps) { var u2 = UPGRADES.find(function (x) { return x.id === k; }); if (c.caps[k] < u2.maxLevel) capStr.push(u2.icon + '上限' + c.caps[k]); }
+  var html = '<h3>👤 ' + c.icon + ' ' + c.name + '</h3>'
+    + '<p style="font-size:11px;color:#aaa;">' + c.desc + '</p>'
+    + '<p style="font-size:11px;color:#2ecc71;">优势: ' + (initStr.length ? initStr.join(' ') : '均衡') + '</p>'
+    + '<p style="font-size:11px;color:#e94560;">限制: ' + (capStr.length ? capStr.join(' ') : '无') + '</p>'
+    + '<p style="font-size:10px;color:#888;">⬆ 在画布上点击左右切换角色</p>';
+  setPanel(html);
+  setActionBtn('确认选择 →', function(){ selectCharacter(CHARACTERS[charSelectIdx].id); });
+}
+
+function selectCharacter(charId) {
+  var c = CHARACTERS.find(function (x) { return x.id === charId; });
+  if (!c) return;
+  G.character = c;
+  G.upgrades = {}; for (var k in c.initUpgrades) G.upgrades[k] = c.initUpgrades[k];
+  G.maxUpgrades = {}; for (var k in c.caps) G.maxUpgrades[k] = c.caps[k];
+  G.cityLevel = 0; G.money = 0; G.batchNum = 0;
+  G.currentOrders = []; G.boxUsed = 0; G.speedStreak = 0; G.riding = false;
+  draw(); startIdleLoop(); updateStatus();
+  setPanel('<p>' + c.icon + ' <b>' + c.name + '</b> | 🏙️ ' + cityName() + '</p>'
+    + '<p style="font-size:11px;color:#aaa;">路线耗时 x' + CITIES[G.cityLevel].routeMod + ' | 时限 +' + CITIES[G.cityLevel].timeBonus + 's | 配送费 x' + CITIES[G.cityLevel].payBonus + '</p>');
+  setActionBtn('开始新批次 →', startBatch);
+  showCityCover();
+}
+
+function showCityCover() {
+  G.riding = false;
+  if (idleAnimId) { cancelAnimationFrame(idleAnimId); idleAnimId = null; }
+  G.phase = 'city_cover'; draw();
+  setPanel('<p style="text-align:center;font-size:13px;">点击画面开始</p>');
+  disableActionBtn('点击画面');
+}
+
+function drawCityCover() {
+  var w = canvas.width, h = canvas.height;
+  var city = CITIES[G.cityLevel];
+  var coverImg = IMG.cityCovers && IMG.cityCovers[city.id];
+  // 上半部分：封面图或深色背景
+  if (coverImg && coverImg._loaded) {
+    ctx.drawImage(coverImg, 0, 0, w, h * 0.7);
+  } else {
+    ctx.fillStyle = '#1a1a3e'; ctx.fillRect(0, 0, w, h * 0.7);
+  }
+  // 下半部分：城市信息
+  ctx.fillStyle = '#16213e'; ctx.fillRect(0, h * 0.7, w, h * 0.3);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 22px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('🏙️ ' + city.name, w / 2, h * 0.78);
+  ctx.fillStyle = '#aaa';
+  ctx.font = '13px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText(city.desc, w / 2, h * 0.84);
+  ctx.fillText('💰 目标: ' + city.targetMoney + '元', w / 2, h * 0.90);
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.font = '11px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('点击画面开始游戏', w / 2, h * 0.96);
+}
+
+function showChapterObjective() {
+  var city = CITIES[G.cityLevel];
+  var nextCity = G.cityLevel < CITIES.length - 1 ? CITIES[G.cityLevel + 1] : null;
+  var html = '<div style="text-align:center;background:#1a1a3e;border:2px solid #f0a500;border-radius:10px;padding:14px;">'
+    + '<h2 style="color:#ffd700;">📋 章节目标</h2>'
+    + '<p style="font-size:13px;color:#aaa;">当前城市: <b style="color:#fff;">' + city.name + '</b></p>'
+    + '<p style="font-size:15px;margin:8px 0;">💰 攒满 <b style="color:#ffd700;">' + city.targetMoney + '元</b></p>';
+  if (nextCity) {
+    html += '<p style="font-size:12px;color:#2ecc71;">🏙️ 解锁下一城市: ' + nextCity.name + '</p>';
+  } else {
+    html += '<p style="font-size:12px;color:#ffd700;">🏆 最终城市，成为骑手之王！</p>';
+  }
+  html += '<p style="font-size:10px;color:#888;">每批次送完可用收入升级改造，达成目标后完成Session即可前往下一城市</p></div>';
+  setPanel(html);
+  setActionBtn('开始新批次 →', startBatch);
+}
+
+function advanceCity() {
+  if (G.cityLevel < CITIES.length - 1) {
+    G.cityLevel++;
+    var city = CITIES[G.cityLevel];
+    setPanel('<div style="text-align:center;"><h2 style="color:#ffd700;">🏙️ 前往 ' + city.name + '！</h2>'
+      + '<p style="font-size:12px;color:#aaa;">' + city.desc + '</p>'
+      + '<p style="font-size:11px;color:#f0a500;">路线 x' + city.routeMod + ' | 时限 +' + city.timeBonus + 's | 配送费 x' + city.payBonus + ' | 路口 ' + city.interCount + '个</p></div>');
+  } else {
+    setPanel('<div style="text-align:center;"><h2 style="color:#ffd700;">🏆 大城市终点</h2><p style="color:#aaa;">你已是都市骑手之王！</p></div>');
+  }
+  G.batchNum = 0; G.riding = false; updateStatus(); draw();
+  setActionBtn('开始新批次 →', startBatch);
+  showCityCover();
+}
+
+function showSessionSummary() {
+  G.phase = 'idle'; G.riding = false; draw();
+  var nextCity = G.cityLevel < CITIES.length - 1 ? CITIES[G.cityLevel + 1] : null;
+  var html = '<div style="text-align:center;"><h2 style="color:#ffd700;">🎉 Session 结束</h2>'
+    + '<p style="font-size:18px;margin:8px 0;">总收入: <b style="color:#ffd700;">' + G.money + '元</b></p>'
+    + '<p style="font-size:12px;">当前城市: ' + CITIES[G.cityLevel].name + ' | 批次: ' + G.batchNum + '</p>';
+  if (nextCity) {
+    html += '<div style="background:#1a2e1a;border:1px solid #2ecc71;border-radius:8px;padding:8px;margin:8px 0;">'
+      + '<p style="color:#2ecc71;font-weight:bold;">🏙️ 解锁: ' + nextCity.name + '</p>'
+      + '<p style="font-size:11px;color:#aaa;">' + nextCity.desc + '</p>'
+      + '<p style="font-size:11px;color:#f0a500;">路线 x' + nextCity.routeMod + ' | 配送费 x' + nextCity.payBonus + ' | 路口 ' + nextCity.interCount + '个</p></div>'
+      + '<button class="btn btn-primary btn-sm" onclick="advanceCity()" style="margin-bottom:6px;">前往 ' + nextCity.name + ' →</button>';
+  }
+  html += '<p style="color:#aaa;font-size:11px;">或重新开始</p>'
+    + '<button class="btn btn-secondary btn-sm" onclick="restartGame()">重新开始（换个角色）</button></div>';
+  setPanel(html);
+  setActionBtn(nextCity ? '前往 ' + nextCity.name + ' →' : '重新开始', nextCity ? advanceCity : restartGame);
+}
+
+function restartGame() {
+  G = {
+    phase: 'idle', money: 0, batchNum: 0, currentOrders: [], orderPool: [], boxUsed: 0,
+    riding: false, choosingRoute: false, rideDist: 0, rideTotal: 0, rideSpeed: 0,
+    rideIntersections: [], rideNextInter: 0, rideRoute: 'main_road', rideOnArrive: null,
+    speedStreak: 0, foodIntegrity: {}, fines: {},
+    pendingRestaurants: [], pendingCustomers: [], settlementResults: [],
+    upgrades: { motor: 0, suspension: 0, box: 0, fitness: 0, vip: 0 },
+    maxUpgrades: { motor: 3, suspension: 2, box: 2, fitness: 2, vip: 2 },
+    character: null, cityLevel: 0,
+  };
+  prefillBuildings();
+  updateStatus(); draw(); renderCharacterSelect();
+}
+
+// ============================================================
+// 初始化
+// ============================================================
+function init() {
+  resize(); initScene(); prefillBuildings();
+  updateStatus();
+  if (CONFIG.introImageCount > 0) {
+    G.phase = 'intro'; introIndex = 0; draw();
+    setPanel('<p style="text-align:center;font-size:12px;color:#aaa;">点击画面翻页</p>');
+    disableActionBtn('点击翻页');
+  } else {
+    draw(); renderCharacterSelect();
+  }
+}
+init();
+// 注册 Service Worker（PWA离线缓存）
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+}
+</script>
+</body>
+</html>
